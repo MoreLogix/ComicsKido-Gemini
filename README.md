@@ -2,8 +2,11 @@
 
 AI-powered personalized comic studio for children. Turn a story idea into a multi-panel comic where your child can star as the hero — then read it aloud, save it to a local bookshelf, and export as PDF or images.
 
+> **New here?** Start with **[QUICKSTART.md](QUICKSTART.md)** — install, `.env`, and run in a few minutes.
+
 - **GitHub:** https://github.com/JD007Y/ComicsKido-AIStudio
 - **AI Studio:** https://ai.studio/apps/d0070a9c-2dae-4c46-977a-251f7e492fb6
+- **Quick start:** [QUICKSTART.md](QUICKSTART.md)
 
 ## What it does
 
@@ -45,6 +48,10 @@ Comics are stored on-device in IndexedDB (with migration from older localStorage
 
 **Prerequisites:** Node.js 18+
 
+> **Do not open `index.html` directly** (double-click / File Explorer). The page will be blank. ComicsKido is a Vite + React app and must be started with the Node server, then opened at **http://localhost:3000**.
+
+Short path: see **[QUICKSTART.md](QUICKSTART.md)**.
+
 1. Install dependencies:
 
 ```bash
@@ -65,13 +72,19 @@ APP_URL=http://localhost:3000
 
 Never commit real API keys. Keep secrets in `.env` / `.env.local` (gitignored).
 
-3. Start the dev server (Express + Vite on port **3000**):
+3. Start the app:
+
+**Windows:** double-click `start-dev.bat` — starts `npm run dev` and opens the browser.
+
+**Any platform:**
 
 ```bash
 npm run dev
 ```
 
-Open http://localhost:3000
+Then open **http://localhost:3000**
+
+The command runs Express + Vite on port **3000**. Leave the terminal open while using the app; close it to stop the server.
 
 ### Other scripts
 
@@ -84,7 +97,9 @@ npm run lint    # Typecheck (tsc --noEmit)
 ## Project layout
 
 ```
+├── start-dev.bat          # Windows: npm run dev + open browser
 ├── server.ts              # Express API + AI routes
+├── index.html             # Vite entry (do not open directly)
 ├── src/
 │   ├── App.tsx            # Main UI and generation wizard
 │   ├── components/        # Camera, logs, modals, etc.
@@ -93,10 +108,12 @@ npm run lint    # Typecheck (tsc --noEmit)
 │   ├── services/          # Client API wrappers (Gemini, logging, Perchance)
 │   ├── translations.ts    # EN / HE / FR / ES / DE strings
 │   └── types.ts           # Shared TypeScript types
+├── QUICKSTART.md          # Fast local setup
 ├── MODELS.md              # Deployed models reference
 ├── AGENTS.md              # Agent operating rules
 ├── RULES.md               # Architecture & product policy
 ├── SAVED_STORY_SPEC.md    # Comic persistence schema
+├── DEPLOYMENT.md          # Production / cloud deploy
 ├── CONTRIBUTING.md        # How to change the project safely
 ├── ticket.md              # Unscheduled backlog
 └── .cursor/rules/         # Cursor agent rules
@@ -106,11 +123,13 @@ npm run lint    # Typecheck (tsc --noEmit)
 
 | File | Purpose |
 | --- | --- |
+| [QUICKSTART.md](QUICKSTART.md) | Fast local setup (`npm install` → `.env` → run) |
 | [README.md](README.md) | Product overview + run instructions |
 | [AGENTS.md](AGENTS.md) | Instructions for AI agents / contributors |
 | [RULES.md](RULES.md) | Architecture & image-engine policy |
 | [MODELS.md](MODELS.md) | Engines and model IDs |
 | [SAVED_STORY_SPEC.md](SAVED_STORY_SPEC.md) | IndexedDB / draft schema |
+| [DEPLOYMENT.md](DEPLOYMENT.md) | Production build & cloud deployment guide |
 | [CONTRIBUTING.md](CONTRIBUTING.md) | Setup, PR, and change guidelines |
 | [ticket.md](ticket.md) | Backlog tickets (do not start until assigned) |
 

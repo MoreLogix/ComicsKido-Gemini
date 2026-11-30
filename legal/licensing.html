@@ -1,0 +1,131 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Licensing — ComicsKido | MoreLogix</title>
+  <meta name="description" content="Software licensing for ComicsKido.">
+  <link rel="icon" href="https://morelogix.github.io/assets/morelogix-logo.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="https://morelogix.github.io/css/site-nav.css">
+</head>
+<body class="mlx-doc-body">
+  <div class="mlx-topbar">
+    <div class="mlx-topbar-inner">
+      <a class="mlx-topbar-brand" href="../../index.html">
+        <img src="https://morelogix.github.io/assets/morelogix-logo.svg" alt="MoreLogix logo">
+        <span>MORELOGIX</span>
+      </a>
+      <button type="button" class="mlx-topbar-toggle" aria-expanded="false" aria-label="Toggle navigation">☰ Menu</button>
+      <nav class="mlx-topbar-nav" aria-label="MoreLogix Sites">
+        <a href="../../index.html">Home</a>
+        <a href="../../simpanel/index.html">SimPanel</a>
+        <a href="../../timeliner/index.html">Timeliner</a>
+        <a href="../../notes/index.html">Logix Notes</a>
+        <a href="../../text-editor/index.html">Logix Editor</a>
+        <a href="../../visidrive/index.html">visiDrive</a>
+        <a href="../../visitune/index.html">visiTune</a>
+        <a href="../../comicskido/index.html" class="mlx-active">ComicsKido</a>
+        <a href="../../sourdough-master/index.html">Sourdough Master</a>
+        <a href="../../privacy.html">General Privacy</a>
+      </nav>
+    </div>
+  </div>
+
+  <main class="mlx-doc-wrap">
+    <div class="mlx-doc-subnav">
+      <a href="../index.html">ComicsKido Overview</a>
+      <a href="terms.html">Terms of Service</a>
+      <a href="privacy.html">Privacy &amp; Safety</a>
+      <a href="licenses.html">Open-Source Licenses</a>
+      <a href="licensing.html" class="active">Licensing</a>
+      <a href="legal-notices.html">Legal Notices</a>
+      <a href="legal.html">Legal</a>
+    </div>
+    <article class="mlx-doc-card">
+<h1>ComicsKido — Licensing &amp; Software Details</h1>
+      <div style="display:flex;flex-wrap:wrap;gap:8px 18px;margin:8px 0 18px;font-size:0.95rem;">
+        <span><strong>Publisher:</strong> MoreLogix</span>
+        <span><strong>Product:</strong> ComicsKido</span>
+        <span><strong>Effective:</strong> 30 November 2026</span>
+        <span><strong>App version:</strong> 1.0102</span>
+      </div>
+
+      <p>This page describes product identity, distribution, commercial notes, and licensing architecture. Binding legal terms remain in the <a href="terms.html">Terms of Use</a> and <a href="privacy.html">Privacy &amp; Safety Policy</a>.</p>
+
+      <h2>1. Software product identity</h2>
+      <table>
+        <tbody>
+          <tr>
+            <th>Product name</th>
+            <td><strong>ComicsKido</strong></td>
+          </tr>
+          <tr>
+            <th>Developer / publisher</th>
+            <td><strong>MoreLogix</strong></td>
+          </tr>
+          <tr>
+            <th>Official contact</th>
+            <td><a href="mailto:morelogix1@gmail.com">morelogix1@gmail.com</a></td>
+          </tr>
+          <tr>
+            <th>Project repository</th>
+            <td><a href="https://github.com/JD007Y/ComicsKido-AIStudio" target="_blank" rel="noopener">https://github.com/JD007Y/ComicsKido-AIStudio</a></td>
+          </tr>
+          <tr>
+            <th>Target platforms</th>
+            <td>Modern browsers, optional PWA packaging, local Node.js runtime, Google AI Studio–oriented workflow</td>
+          </tr>
+          <tr>
+            <th>Architecture</th>
+            <td>React 19 + TypeScript frontend with Express BFF (<code>server.ts</code>) holding API keys server-side</td>
+          </tr>
+          <tr>
+            <th>Core licence (where published)</th>
+            <td>Apache License, Version 2.0 for ComicsKido source where so designated; third-party packages under their own licences (see <a href="licenses.html">licenses.html</a>)</td>
+          </tr>
+          <tr>
+            <th>Copyright</th>
+            <td>Copyright © 2026 MoreLogix. All rights reserved except open-source components.</td>
+          </tr>
+        </tbody>
+      </table>
+
+      <h2>2. Distribution &amp; deployment</h2>
+      <ul>
+        <li><strong>Web application:</strong> Runs in the browser; comic library data is local-first (IndexedDB) unless you export/share or use cloud AI.</li>
+        <li><strong>Backend BFF (<code>server.ts</code>):</strong> Proxies AI calls to the engine you selected (Gemini / Imagen, Hugging Face, Pollinations). Keys stay server-side. No silent engine fallbacks.</li>
+        <li><strong>Local / self-host:</strong> <code>npm run dev</code> (port 3000) or production build + <code>npm start</code>, subject to applicable licences and these legal terms.</li>
+      </ul>
+
+      <h2>3. Commercial tiers, paid support &amp; billing</h2>
+      <div style="border:1px solid #cbd5e1;background:#f8fafc;padding:12px 14px;border-radius:8px;margin:12px 0;">
+        <p style="margin:0;"><strong>Notice:</strong> MoreLogix may introduce paid tiers, token packages, in-app purchases, or subscriptions to cover generative AI compute and product costs. Prices and inclusions are shown before purchase. Unless required by law or store refund rules, fees are non-refundable once charged.</p>
+      </div>
+      <ul>
+        <li><strong>Free / standard access:</strong> Studio flow, local casting, reader/TTS, and export features as available in a given build.</li>
+        <li><strong>Paid AI / premium:</strong> May include additional models, quotas, or premium features when offered.</li>
+        <li><strong>Institutional / educational:</strong> Schools and workshops may request volume or local-deployment arrangements via <a href="mailto:morelogix1@gmail.com">morelogix1@gmail.com</a>.</li>
+      </ul>
+
+      <h2>4. Advertising</h2>
+      <div style="border:1px solid #cbd5e1;background:#f8fafc;padding:12px 14px;border-radius:8px;margin:12px 0;">
+        <p style="margin:0;">Default App builds do not rely on ad networks. Free tiers or the website may later show family-oriented ads. See <a href="terms.html">Terms</a> and <a href="privacy.html">Privacy</a>. MoreLogix does not sell children’s personal data or photographs for advertising.</p>
+      </div>
+
+      <h2>5. Trademarks &amp; style names</h2>
+      <p><strong>MoreLogix</strong> and <strong>ComicsKido</strong> are used as marks of MoreLogix. Other product names are property of their owners. Comic art style labels in the studio are descriptive only — see <a href="legal-notices.html">Legal Notices</a>.</p>
+
+      <h2>6. Mandatory disclaimer</h2>
+      <p>All use is subject to the <a href="terms.html#disclaimer">Terms of Use Disclaimer</a> (AS-IS, parental review, AI risk, photo/likeness rights, liability cap).</p>
+    </article>
+
+    <footer class="mlx-doc-footer">
+      <span>© 2026 MoreLogix</span>
+      <span><a href="../../index.html">MoreLogix Home</a> · <a href="legal.html">Legal</a> · <a href="mailto:morelogix1@gmail.com">morelogix1@gmail.com</a></span>
+      <span class="mlx-site-version" data-mlx-version="1.0112">Version 1.0112</span>
+    </footer>
+  </main>
+
+  <script src="https://morelogix.github.io/js/site-nav.js"></script>
+</body>
+</html>

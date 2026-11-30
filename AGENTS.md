@@ -40,6 +40,14 @@ See also `RULES.md` and `.cursor/rules/`.
 
 ## Code conventions
 
+- **Always advance `BUILD_NUMBER` on every change and every `npm run dev` run.** Whenever you make a code change, fulfill a request, or re-run `npm run dev`, increment `BUILD_NUMBER` in `src/App.tsx` (format `YYYY.MM.DD.NN`, e.g. `2026.10.22.01` → `2026.10.22.02`). `server.ts` also auto-increments `BUILD_NUMBER` on dev server startup.
+- **Mandatory complaint & issue tracking:** Every complaint, bug, defect, or issue opened by the user must be recorded in `ticket.md` with complete metadata:
+  - Ticket / Issue ID (e.g. `TICKET-104`)
+  - Status (`Open`, `In Progress`, `Fixed`)
+  - Opened At: Date & Time
+  - Opened At Version & Build: (e.g. `v1.3.0` / Build `2026.10.22.03`)
+  - Description of complaint
+  - Resolution details upon fix: Fixed At Date & Time, Fixed At Version & Build, and resolution summary.
 - Match existing patterns, naming, and UI language before inventing new abstractions.
 - Prefer fixing behavior in place over large rewrites of `App.tsx` / `server.ts` unless asked.
 - Types of record: `src/types.ts`. Model catalog: `src/config/models.ts` + `MODELS.md`.
@@ -51,11 +59,13 @@ See also `RULES.md` and `.cursor/rules/`.
 
 | File | Purpose |
 | --- | --- |
+| `QUICKSTART.md` | Fast local setup (Windows `start-dev.bat` + `npm run dev`) |
 | `README.md` | Product overview + run instructions |
 | `AGENTS.md` | This file — agent/dev operating rules |
 | `RULES.md` | Architecture & product rules |
 | `MODELS.md` | AI engines and model IDs |
 | `SAVED_STORY_SPEC.md` | Comic persistence schema |
+| `DEPLOYMENT.md` | Production run & cloud deployment guide |
 | `CONTRIBUTING.md` | How to change the project safely |
 | `ticket.md` | Backlog / unscheduled tickets |
 

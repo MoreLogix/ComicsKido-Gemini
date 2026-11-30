@@ -1,4 +1,6 @@
 import express from "express";
+import http from "http";
+import { execSync } from "child_process";
 import path from "path";
 import fs from "fs";
 import dns from "dns";
@@ -19,6 +21,9 @@ const PORT = 3000;
 // Configure JSON body parser with a generous limit to support uploaded base64 camera photos
 app.use(express.json({ limit: "50mb" }));
 app.use(express.urlencoded({ limit: "50mb", extended: true }));
+
+// Serve legal documentation statically
+app.use("/legal", express.static(path.join(process.cwd(), "legal")));
 
 // Initialize the Gemini API client safely on the server side (hot-reloading GEMINI_API_KEY from .env when updated)
 function getLatestGeminiKey(): string {
@@ -69,12 +74,109 @@ interface ImageGenResult {
   modelUsed: string;
 }
 
-function buildPollinationsUrl(prompt: string, aspectRatio: "1:1" | "16:9" = "1:1", subModel: string = "flux"): string {
+interface StyleKeywords {
+  promptPrefix: string;
+  styleSuffix: string;
+  negativeTerms: string;
+  isMonochrome: boolean;
+}
+
+function getStyleKeywords(style: string = 'vibrant'): StyleKeywords {
+  switch (style) {
+    case 'manga':
+      return {
+        promptPrefix: "AUTHENTIC JAPANESE MANGA ART: Black and white ink line art, classic manga screentone dot shading, monochrome tones, clean expressive Japanese manga characters, dynamic manga perspective, professional manga tankobon page illustration. Strictly monochrome, black and white only, zero color, no western cartoon palette",
+        styleSuffix: "Japanese manga graphic novel style, clean black ink contours, screentone shading, monochrome manga art, tankobon manga page",
+        negativeTerms: "color, colorful, vibrant, saturated, painting, 3d, realistic, photorealistic, rainbow, watercolor, western cartoon, digital color",
+        isMonochrome: true
+      };
+    case 'noir':
+      return {
+        promptPrefix: "AUTHENTIC FILM NOIR GRAPHIC NOVEL ART: Dramatic high-contrast black and white chiaroscuro ink illustration, pitch-black deep ink block shadows, stark white highlights, moody vintage crime detective graphic novel aesthetic, cinematic low-key lighting. Strictly monochrome black and white ink only, zero color",
+        styleSuffix: "film noir comic style, dramatic chiaroscuro ink shadows, high contrast black and white engraving lineart, moody detective graphic novel",
+        negativeTerms: "color, colorful, saturated, warm tones, rainbow, watercolor, pop art, digital color",
+        isMonochrome: true
+      };
+    case 'sketched':
+      return {
+        promptPrefix: "AUTHENTIC HAND-DRAWN GRAPHITE & CHARCOAL SKETCH ART: Expressive graphite pencil and charcoal drawing, visible artistic cross-hatching and shading, fine paper grain texture, dramatic hand-made pencil hatch marks, classic fine-art graphic novel sketch, monochrome pencil and ink tones",
+        styleSuffix: "hand-drawn pencil sketch, charcoal texture, artistic cross-hatching, classic monochrome graphic novel drawing",
+        negativeTerms: "bright colors, neon, pop art, 3d render, vector, digital painting",
+        isMonochrome: true
+      };
+    case 'watercolor':
+      return {
+        promptPrefix: "AUTHENTIC HAND-PAINTED WATERCOLOR STORYBOOK ART: Soft translucent wet-on-wet watercolor washes, delicate fluid pigment bleeding, visible cold-press watercolor paper texture, fine dipping-pen ink linework, enchanting whimsical storybook comic illustration",
+        styleSuffix: "watercolor storybook illustration, delicate ink line wash, soft watercolor paint texture, painterly storybook art",
+        negativeTerms: "screentone, neon, pop art, sharp digital gradients, heavy CGI, 3d render",
+        isMonochrome: false
+      };
+    case 'tintin':
+      return {
+        promptPrefix: "AUTHENTIC FRANCO-BELGIAN LIGNE CLAIRE COMIC ART: Pure Hergé Tintin style, crisp uniform thin black outline contours with no line weight variation, flat solid color planes, zero gradients, zero shadows, clean elegant European classic comic strip panel",
+        styleSuffix: "Ligne Claire Hergé Tintin style, flat colors, uniform thin black line art, European comic album illustration",
+        negativeTerms: "shading, gradients, drop shadows, 3d render, cross-hatching, realistic, cgi",
+        isMonochrome: false
+      };
+    case 'asterix':
+      return {
+        promptPrefix: "AUTHENTIC CLASSIC EUROPEAN BANDE DESSINÉE: Authentic Albert Uderzo Asterix style, dynamic energetic humorous caricature linework, vibrant rich cartoon gouache colors, expressive comedic expressions, classic French-Belgian comic illustration",
+        styleSuffix: "Asterix comic style, European bande dessinée cartoon art, Albert Uderzo style, rich gouache comic illustration",
+        negativeTerms: "manga, noir, photorealistic, 3d render, cgi",
+        isMonochrome: false
+      };
+    case 'classic-golden-age':
+      return {
+        promptPrefix: "AUTHENTIC 1950s VINTAGE GOLDEN AGE COMIC: Authentic retro CMYK 4-color press print, visible mechanical Ben-Day dots halftone pattern, yellowed vintage comic book newsprint paper texture, bold black ink outlines, nostalgic mid-century pop-art illustration",
+        styleSuffix: "1950s golden age comic book art, Ben-Day dot halftone texture, vintage pop art comic print, retro newsprint comic",
+        negativeTerms: "modern digital art, cgi, 3d render, anime",
+        isMonochrome: false
+      };
+    case 'marvel':
+      return {
+        promptPrefix: "AUTHENTIC MODERN DYNAMIC MARVEL SUPERHERO COMIC ART: Hyper-detailed modern action comic splash panel, cinematic dynamic camera angle, intense rim lighting, dramatic energy effects, athletic musculature, bold digital superhero comic book coloring",
+        styleSuffix: "Marvel superhero comic book splash art, cinematic lighting, modern superhero digital coloring, dynamic comic action",
+        negativeTerms: "flat colors, ligne claire, watercolor, children storybook",
+        isMonochrome: false
+      };
+    case 'dc':
+      return {
+        promptPrefix: "AUTHENTIC ICONIC DC GRAPHIC NOVEL ART: Epic heroic superhero composition, deep majestic chiaroscuro cross-hatching, bold dark shadows, saturated iconic comic colors, masterwork superhero graphic novel illustration",
+        styleSuffix: "DC comic book style, heroic cross-hatching, deep ink shadows, epic superhero graphic novel artwork",
+        negativeTerms: "flat colors, anime, manga, cartoon sketch",
+        isMonochrome: false
+      };
+    case 'colorful':
+      return {
+        promptPrefix: "AUTHENTIC ULTRA-VIVID NEON POP-ART COMIC: High-saturation bright rainbow color palette, joyful electric hues, sparkling whimsical children's storybook comic illustration, clean crisp cartoon line-art, bursting with playful energy",
+        styleSuffix: "super colorful neon pop art comic, rainbow color palette, bright joyful cartoon illustration",
+        negativeTerms: "dark, moody, noir, monochrome, desaturated, grayscale, realistic",
+        isMonochrome: false
+      };
+    case 'vibrant':
+    default:
+      return {
+        promptPrefix: "AUTHENTIC MODERN VIBRANT GRAPHIC NOVEL ART: Rich cinematic color grading, bold clean black ink comic outlines, professional sequential graphic novel comic panel illustration, lush atmospheric lighting, highly polished high-production comic artwork",
+        styleSuffix: "vibrant graphic novel illustration, masterwork comic art, crisp inked lineart, highly detailed art",
+        negativeTerms: "blurry, low quality, photorealistic photograph, messy",
+        isMonochrome: false
+      };
+  }
+}
+
+function buildPollinationsUrl(
+  prompt: string, 
+  aspectRatio: "1:1" | "16:9" = "1:1", 
+  subModel: string = "flux",
+  targetStyle: string = "vibrant"
+): string {
+  const styleInfo = getStyleKeywords(targetStyle);
+
   const cleanPrompt = (prompt || "comic book panel illustration")
     .replace(/[^\w\s,.-]/gi, " ")
     .replace(/\s+/g, " ")
     .trim()
-    .substring(0, 400);
+    .substring(0, 1000);
 
   const seed = Math.floor(Math.random() * 899999) + 100000;
   const width = aspectRatio === "16:9" ? 1024 : 800;
@@ -87,8 +189,11 @@ function buildPollinationsUrl(prompt: string, aspectRatio: "1:1" | "16:9" = "1:1
   };
   const apiModel = modelMap[subModel] || subModel;
   
-  const enhancedPrompt = `${cleanPrompt}, vibrant graphic novel illustration, masterwork comic art, crisp inked lineart, highly detailed 8k art`;
-  return `https://image.pollinations.ai/prompt/${encodeURIComponent(enhancedPrompt)}?width=${width}&height=${height}&nologo=true&seed=${seed}&model=${encodeURIComponent(apiModel)}&enhance=true`;
+  const enhancedPrompt = `${styleInfo.promptPrefix}. ${cleanPrompt}, ${styleInfo.styleSuffix}`;
+  const enhanceParam = styleInfo.isMonochrome ? "false" : "true";
+  const negativeParam = encodeURIComponent(styleInfo.negativeTerms || "blurry, distorted");
+
+  return `https://image.pollinations.ai/prompt/${encodeURIComponent(enhancedPrompt)}?width=${width}&height=${height}&nologo=true&seed=${seed}&model=${encodeURIComponent(apiModel)}&enhance=${enhanceParam}&negative=${negativeParam}`;
 }
 
 let pollinationsRequestQueue: Promise<any> = Promise.resolve();
@@ -97,10 +202,11 @@ async function generateWithPollinations(
   prompt: string,
   aspectRatio: "1:1" | "16:9" = "1:1",
   subModel: string = "flux",
-  logCategory: 'AVATAR_GEN' | 'PANEL_GEN' = 'AVATAR_GEN'
+  logCategory: 'AVATAR_GEN' | 'PANEL_GEN' = 'AVATAR_GEN',
+  targetStyle: string = "vibrant"
 ): Promise<ImageGenResult> {
   const currentTask = pollinationsRequestQueue.then(async () => {
-    return _execGenerateWithPollinations(prompt, aspectRatio, subModel, logCategory);
+    return _execGenerateWithPollinations(prompt, aspectRatio, subModel, logCategory, targetStyle);
   });
   pollinationsRequestQueue = currentTask.then(() => {}, () => {});
   return currentTask;
@@ -110,10 +216,11 @@ async function _execGenerateWithPollinations(
   prompt: string,
   aspectRatio: "1:1" | "16:9" = "1:1",
   subModel: string = "flux",
-  logCategory: 'AVATAR_GEN' | 'PANEL_GEN' = 'AVATAR_GEN'
+  logCategory: 'AVATAR_GEN' | 'PANEL_GEN' = 'AVATAR_GEN',
+  targetStyle: string = "vibrant"
 ): Promise<ImageGenResult> {
   const selectedModel = subModel || "flux";
-  const url = buildPollinationsUrl(prompt, aspectRatio, selectedModel);
+  const url = buildPollinationsUrl(prompt, aspectRatio, selectedModel, targetStyle);
   console.log(`[Pollinations] Fetching rendered image (model=${selectedModel})...`);
   pushServerLog({
     category: logCategory,
@@ -237,12 +344,13 @@ async function generateWithHuggingFace(
   prompt: string, 
   aspectRatio: "1:1" | "16:9" = "1:1",
   hfSubModel?: string,
-  allowAutoFallback: boolean = false
+  allowAutoFallback: boolean = false,
+  targetStyle: string = "vibrant"
 ): Promise<ImageGenResult> {
   // Queue HF requests sequentially to eliminate 429 concurrency rate-limit spikes
   const currentTask = hfRequestQueue.then(async () => {
     await new Promise(r => setTimeout(r, 600)); // 600ms spacing between HF calls
-    return _execGenerateWithHuggingFace(prompt, aspectRatio, hfSubModel, allowAutoFallback);
+    return _execGenerateWithHuggingFace(prompt, aspectRatio, hfSubModel, allowAutoFallback, targetStyle);
   });
   
   hfRequestQueue = currentTask.then(() => {}, () => {});
@@ -253,7 +361,8 @@ async function _execGenerateWithHuggingFace(
   prompt: string, 
   aspectRatio: "1:1" | "16:9" = "1:1",
   hfSubModel?: string,
-  allowAutoFallback: boolean = false
+  allowAutoFallback: boolean = false,
+  targetStyle: string = "vibrant"
 ): Promise<ImageGenResult> {
   const rawToken = getLatestHfToken();
   const tokenPreview = rawToken ? `${rawToken.substring(0, 6)}...${rawToken.slice(-4)}` : 'NONE_PROVIDED';
@@ -282,8 +391,9 @@ async function _execGenerateWithHuggingFace(
     hfModels = [requestedModel];
   }
 
-  const fullPrompt = `${prompt}, comic book style, highly detailed panel, pop art illustration, masterwork 8k`;
-  console.log(`[HF Engine] Starting image request | Primary Model: "${hfModels[0]}" | AutoFallback: ${allowAutoFallback} | Prompt: "${fullPrompt.substring(0, 80)}..." | Token: ${tokenPreview}`);
+  const styleInfo = getStyleKeywords(targetStyle);
+  const fullPrompt = `${styleInfo.promptPrefix}. ${prompt}. ${styleInfo.styleSuffix}`;
+  console.log(`[HF Engine] Starting image request | Primary Model: "${hfModels[0]}" | AutoFallback: ${allowAutoFallback} | Style: ${targetStyle} | Prompt: "${fullPrompt.substring(0, 90)}..." | Token: ${tokenPreview}`);
 
   let lastErrMessage = "";
   let isCreditDepleted = false;
@@ -694,17 +804,19 @@ async function generateImageWithFallback(
   geminiSubModel?: string,
   pollinationsSubModel?: string,
   allowAutoFallback: boolean = false,
-  pollinationsLogCategory: 'AVATAR_GEN' | 'PANEL_GEN' = 'PANEL_GEN'
+  pollinationsLogCategory: 'AVATAR_GEN' | 'PANEL_GEN' = 'PANEL_GEN',
+  referenceImage?: { mimeType: string; data: string },
+  targetStyle: string = "vibrant"
 ): Promise<ImageGenResult> {
   if (imageEngine === "huggingface") {
-    console.log(`[Server Image Gen] Using Hugging Face Inference API engine (Model: ${hfSubModel || 'FLUX.1-schnell'}, AutoFallback: ${allowAutoFallback})...`);
-    return await generateWithHuggingFace(prompt, aspectRatio, hfSubModel, allowAutoFallback);
+    console.log(`[Server Image Gen] Using Hugging Face Inference API engine (Model: ${hfSubModel || 'FLUX.1-schnell'}, AutoFallback: ${allowAutoFallback}, Style: ${targetStyle})...`);
+    return await generateWithHuggingFace(prompt, aspectRatio, hfSubModel, allowAutoFallback, targetStyle);
   }
 
   if (imageEngine === "pollinations") {
     const selectedModel = pollinationsSubModel || "flux";
-    console.log(`[Server Image Gen] Using Pollinations AI engine (Model: ${selectedModel})...`);
-    return await generateWithPollinations(prompt, aspectRatio, selectedModel, pollinationsLogCategory);
+    console.log(`[Server Image Gen] Using Pollinations AI engine (Model: ${selectedModel}, Style: ${targetStyle})...`);
+    return await generateWithPollinations(prompt, aspectRatio, selectedModel, pollinationsLogCategory, targetStyle);
   }
 
   // Google Gemini Image Generation Models (Verified Live in v1beta)
@@ -723,6 +835,7 @@ async function generateImageWithFallback(
   let lastError: any = null;
   let isRateLimited = false;
   let retrySeconds = "5";
+  const styleInfo = getStyleKeywords(targetStyle);
 
   for (const model of models) {
     const isPureImageModel = model.includes("-image") || model.includes("banana");
@@ -730,19 +843,32 @@ async function generateImageWithFallback(
 
     for (let attempt = 1; attempt <= 2; attempt++) {
       try {
-        console.log(`[Server Image Gen] Requesting image generation from Google model: ${model} (Attempt ${attempt}/2, AutoFallback: ${allowAutoFallback})...`);
+        console.log(`[Server Image Gen] Requesting image generation from Google model: ${model} (Attempt ${attempt}/2, Style: ${targetStyle}, MultimodalRef: ${!!referenceImage}, AutoFallback: ${allowAutoFallback})...`);
+
+        let effectivePrompt = prompt;
+        if (styleInfo.isMonochrome && !effectivePrompt.includes("STRICTLY MONOCHROME")) {
+          effectivePrompt = `${styleInfo.promptPrefix}\n\n${prompt}\n\nCRITICAL MANDATE: STRICTLY MONOCHROME BLACK AND WHITE INK DRAWING. ZERO COLOR, NO COLORING, NO DIGITAL COLOR TINTS.`;
+        }
+
+        const parts: any[] = [];
+        if (referenceImage?.data) {
+          parts.push({ inlineData: referenceImage });
+        }
+        parts.push({
+          text: isPureImageModel
+            ? effectivePrompt
+            : `${effectivePrompt}\n\nPlease generate an authentic ${targetStyle} style comic book illustration for this request.`
+        });
 
         const response = await ai.models.generateContent({
           model,
-          contents: {
-            parts: [{ text: isPureImageModel ? prompt : `${prompt}\n\nPlease generate a comic book panel illustration for this scene.` }]
-          },
+          contents: { parts },
           config
         });
 
         for (const part of response.candidates?.[0]?.content?.parts || []) {
           if (part.inlineData?.data) {
-            console.log(`[Server Image Gen] SUCCESS with Google model ${model}`);
+            console.log(`[Server Image Gen] SUCCESS with Google model ${model} (Style: ${targetStyle})`);
             const mime = part.inlineData.mimeType || 'image/png';
             return {
               imageUrl: `data:${mime};base64,${part.inlineData.data}`,
@@ -1012,11 +1138,14 @@ CRITICAL RULES:
 - Hair color, skin tone, eye color, glasses, facial hair, and clothing colors must match the photo exactly.
 
 Structure (one paragraph, English only, under 80 words):
-1) Age presentation + gender (e.g. "A young adult man in his 20s", "A girl around 7 years old")
+1) Age presentation + gender (e.g. "A young child around 6 years old", "A young girl around 7 years old", "A boy around 5 years old")
 2) Hair: length, style, exact color
 3) Face: eyes, skin tone, notable features
 4) Expression
 5) Clothing colors/style visible in the photo
+
+MANDATE FOR CHILDREN:
+- If the subject is a child or youth, describe them explicitly as a young child with soft rounded childlike facial features and smooth skin. Absolutely NEVER describe a child as an adult, and ensure no beards or stubble are mentioned.
 
 Output ONLY the description paragraph. No preamble.` },
                   {
@@ -1106,7 +1235,8 @@ function tryParseJson(text: string): any {
 
 // Story Decompose endpoint
 app.post("/api/gemini/decompose-story", async (req, res) => {
-  const { storyText, language, layout, characters, storyEngine, storyModel } = req.body;
+  const { storyText, language, layout, characters, storyEngine, storyModel, artStyle } = req.body;
+  const targetStyle = artStyle || 'vibrant';
 
   try {
     const result = await withRetry(async () => {
@@ -1115,10 +1245,23 @@ app.post("/api/gemini/decompose-story", async (req, res) => {
         const reqHfModel = storyModel || 'google/gemma-3-4b-it';
         console.log(`[Server Decompose] Requesting Hugging Face LLM decomposition: ${reqHfModel}...`);
         
-        const hfPrompt = `Decompose this comic story into ${layout} sequential panels in strict JSON format.
+        const hfPrompt = `Decompose and richly expand this comic story into ${layout} sequential pages/panels in strict JSON format.
 Story: ${storyText}
 Language: ${language}
+Art Style: ${targetStyle}
 Characters: ${JSON.stringify(characters.map((c: any) => c.name))}
+
+CRITICAL STYLE & LENGTH REQUIREMENTS:
+- ART STYLE MANDATE: The chosen comic art style is '${targetStyle}'. For every panel, "imagePrompt" MUST be tailored specifically to this style:
+  * If style is 'manga', describe Japanese manga layout, black-and-white ink linework, screentone shading, and specify NO color.
+  * If style is 'noir', describe high-contrast chiaroscuro black-and-white shadows and dark dramatic ink.
+  * If style is 'sketched', describe hand-drawn pencil/charcoal sketch hatching and paper texture.
+  * If style is 'watercolor', describe soft wet-on-wet watercolor washes with delicate ink outlines.
+  * If style is 'tintin', describe Franco-Belgian Ligne Claire uniform clean thin outlines and flat colors.
+  * If style is 'classic-golden-age', describe 1950s retro comic halftone Ben-Day dots and vintage colors.
+- For every single panel, "caption" MUST be a LONG, ELABORATE, deeply detailed storybook narrative paragraph of 7 to 12 full sentences (100 to 160 words per panel) in ${language}. Describe the setting, sensory atmosphere, character thoughts, emotions, and plot progression in rich literary detail. NEVER write short 1-2 sentence summaries!
+- For every single panel, "dialogue" MUST be an expressive, multi-sentence character conversation or speech (2 to 4 full sentences) in ${language}.
+- CRITICAL CHILDHOOD MANDATE: ComicsKido is designed for children. Any protagonist or child character MUST ALWAYS be described as a young child (around 5 to 8 years old). NEVER describe child characters as adults, grown men/women, or teenagers. NO beards, NO stubble, NO facial hair.
 
 Output ONLY a JSON object matching this schema:
 {
@@ -1127,9 +1270,9 @@ Output ONLY a JSON object matching this schema:
   "panels": [
     {
       "id": "1",
-      "imagePrompt": "Detailed scene artwork prompt in English describing characters, clothing, background and atmosphere",
-      "caption": "Storyteller caption in ${language}",
-      "dialogue": "Short spoken line in ${language}",
+      "imagePrompt": "Detailed scene artwork prompt in English tailored for ${targetStyle} style",
+      "caption": "Long, elaborate 7-12 sentence storybook narrative paragraph (100-160 words) in ${language}",
+      "dialogue": "Rich 2-4 sentence spoken character dialogue in ${language}",
       "mood": "happy"
     }
   ]
@@ -1138,9 +1281,9 @@ Output ONLY a JSON object matching this schema:
         try {
           const hfRes = await generateTextWithHuggingFace(
             hfPrompt, 
-            "You are a professional comic book writer and storyboard artist. Output ONLY valid JSON matching the requested schema without markdown or introductory commentary.", 
+            "You are a master children's storybook author and comic book storyboard artist. Write long, richly elaborated multi-sentence narrative chapters for every panel. Output ONLY valid JSON matching the requested schema without markdown or introductory commentary.", 
             reqHfModel,
-            1800
+            4096
           );
 
           const parsed = tryParseJson(hfRes.text);
@@ -1197,6 +1340,7 @@ Story Context:
 Story: ${storyText}
 Number of Panels: ${layout}
 Language: ${language}
+Chosen Art Style: ${targetStyle}
 
 Character Cast Details:
 `;
@@ -1211,39 +1355,42 @@ Character Cast Details:
           
           parts.push({ text: baseInstruction });
 
-          // Add multimodal parts representing character photo data (ONLY if not already described in visualPrompt)
+          // Add multimodal parts representing character avatar or reference photo data
           characters.forEach((c: any) => {
-            if (c.visualPrompt) return; // Skip base64 if pre-described
-            if (c.photoUrls && c.photoUrls.length > 0) {
-              c.photoUrls.forEach((photoUrl: string, pIdx: number) => {
-                if (photoUrl && photoUrl.startsWith('data:image/')) {
-                  const match = photoUrl.match(/^data:([^;]+);base64,(.+)$/);
-                  if (match) {
-                    const mimeType = match[1];
-                    const base64Data = match[2];
-                    
-                    parts.push({ text: `Photograph of character '${c.name}' (${c.role || 'Hero'}) for physical features and likeness reference:` });
-                    parts.push({
-                      inlineData: {
-                        mimeType,
-                        data: base64Data
-                      }
-                    });
-                  }
+            // Prioritize the canonical drawn avatar if available, otherwise check photoUrls
+            const candidateUrls = [c.drawnPortraitUrl, ...(c.photoUrls || [])].filter(Boolean);
+            candidateUrls.forEach((imgUrl: string) => {
+              if (imgUrl && imgUrl.startsWith('data:image/')) {
+                const match = imgUrl.match(/^data:([^;]+);base64,(.+)$/);
+                if (match) {
+                  const mimeType = match[1];
+                  const base64Data = match[2];
+                  
+                  parts.push({ text: `Visual reference avatar for character '${c.name}' (${c.role || 'Hero'}). Maintain their exact youth, age, face, and clothing:` });
+                  parts.push({
+                    inlineData: {
+                      mimeType,
+                      data: base64Data
+                    }
+                  });
                 }
-              });
-            }
+              }
+            });
           });
 
           const finalPromptsPart = `
 Task: 
-1. Map the story into a sequence of ${layout} rich narrative panels.
-2. In 'characterVisuals', define a rigid visual blueprint ('visualPrompt') in English for each character. It must extract their physical traits from their attached photographs (such as: age, gender, ethnicity, hair style, hair color, eye/iris color, glasses, clothing details, and color of their shirt/outfit). Make sure this blueprint specifies consistent hair, face, and clothing so the panel drawings maintain absolute likeness.
+1. Expand and map the story into a sequence of ${layout} rich, deeply elaborated storybook pages/panels. Even if the user's input story is brief, you MUST creatively expand and elaborate every single page into a full, immersive chapter scene!
+2. In 'characterVisuals', define a rigid visual blueprint ('visualPrompt') in English for each character. It must extract their physical traits from their attached photographs or avatars (such as: age, gender, ethnicity, hair style, hair color, eye/iris color, glasses, clothing details, and color of their shirt/outfit). Make sure this blueprint specifies consistent hair, face, and clothing so the panel drawings maintain absolute likeness.
+CRITICAL CHILDHOOD & AGE CONSISTENCY MANDATE:
+- ComicsKido is designed for children! Any protagonist or child character MUST ALWAYS be depicted as a young child (around 5 to 8 years old) in every single panel description.
+- NEVER describe the child character as an adult, man, woman, or teenager, and NEVER give them adult traits like beards, stubble, facial hair, or mature adult proportions.
+- If an avatar image is attached, describe the child's exact features (e.g. childlike face, curly hair, cap/hat, jacket) so they are preserved perfectly across all panels.
 3. In 'panels', write the panel sequence. Each panel MUST specify:
    - id: sequential ID (e.g. "1", "2")
-   - imagePrompt: highly detailed scene rendering prompt in English. Explicitly describe the scene layout, character positioning, background details, and environmental lighting. To ensure absolute character consistency, NEVER change a character's clothing, hair style, or traits between panels. ALWAYS use the EXACT SAME descriptive phrase for each character whenever they appear in a panel's imagePrompt (for example, if John is 'John, a 6-year-old boy with short curly orange hair, wearing a green hoodie and blue glasses', you MUST repeat that exact phrase 'John, a 6-year-old boy with short curly orange hair, wearing a green hoodie and blue glasses' in every single panel description when he is present). Do not shorten their names or descriptions, and do not use pronouns like 'he' or 'she'.
-   - caption: a rich, kid-friendly, warm storyteller caption (exactly 3 to 5 warm, descriptive sentences in ${language}). The caption should describe the environment, character emotions, and make it beautiful for parents to read out loud.
-   - dialogue: charming spoken line (optional, in the language: ${language})
+   - imagePrompt: highly detailed scene rendering prompt in English specifically tailored for the '${targetStyle}' style (e.g. if 'manga' or 'noir', specify black and white ink, screentone textures, no color; if 'watercolor', specify soft watercolor washes; if 'tintin', specify thin ligne claire outlines and flat colors; etc.). CRITICAL MANDATE FOR MONOCHROME STYLES: If the style is 'manga', 'noir', or 'sketched', DO NOT use color words (like 'orange hair', 'green hoodie', 'blue eyes', 'red jacket') in character blueprints or imagePrompt! Describe them strictly in monochrome/ink values (e.g. 'dark screentone hoodie', 'light-toned hair', 'black ink jacket'). Explicitly describe the scene layout, character positioning, background details, and environmental lighting. To ensure absolute character consistency, NEVER change a character's clothing, hair style, or traits between panels. ALWAYS use the EXACT SAME descriptive phrase for each character whenever they appear in a panel's imagePrompt. Do not shorten their names or descriptions, and do not use pronouns like 'he' or 'she'.
+   - caption: MUST BE MUCH LONGER AND RICHLY ELABORATED — write a full, immersive storybook narrative paragraph of 7 to 12 complete, vivid sentences (approximately 100 to 160 words per panel/page) in ${language}. Elaborate deeply on the environment, sights, sounds, magical or dramatic atmosphere, the characters' inner thoughts, feelings, facial expressions, and step-by-step action in that scene. It should read like a rich, captivating page of an illustrated adventure novel for parents and kids to read out loud—NEVER write a short 1-to-3 sentence summary!
+   - dialogue: an expressive, elaborated 2-to-4 sentence spoken exchange or dramatic character speech in ${language} (include character names if multiple characters speak, e.g. "Name: '...'") that brings the scene's conversation to life.
    - mood: one of 'heroic'|'scary'|'sad'|'happy'|'mysterious'
    
 STRICT STRING ESCAPING MANDATE: Inside any JSON string values (such as 'caption', 'imagePrompt', and 'dialogue'), never use unescaped double quotes. Any quotation marks in Hebrew or French dialogues MUST be escaped with a backslash or replaced with single quotation marks (e.g. use \\" or ' instead of unescaped \"), otherwise JSON parsing fails. Do NOT output any markdown blocks or commentary.
@@ -1260,7 +1407,7 @@ Please output a clean, valid JSON matching the specified response schema.
               }
             ],
             config: {
-              temperature: 0.5,
+              temperature: 0.65,
               responseMimeType: "application/json",
               responseSchema: {
                 type: Type.OBJECT,
@@ -1284,14 +1431,20 @@ Please output a clean, valid JSON matching the specified response schema.
                       properties: {
                         id: { type: Type.STRING },
                         imagePrompt: { type: Type.STRING },
-                        caption: { type: Type.STRING },
-                        dialogue: { type: Type.STRING },
+                        caption: {
+                          type: Type.STRING,
+                          description: "A long, richly elaborated storybook narrative paragraph of 7 to 12 full sentences (100 to 160 words) describing the scene atmosphere, character thoughts, emotions, and detailed plot action."
+                        },
+                        dialogue: {
+                          type: Type.STRING,
+                          description: "An expressive 2 to 4 sentence character dialogue exchange or spoken monologue in the target language."
+                        },
                         mood: { 
                           type: Type.STRING, 
                           enum: ['heroic', 'scary', 'sad', 'happy', 'mysterious'] 
                         }
                       },
-                      required: ['id', 'imagePrompt', 'caption', 'mood']
+                      required: ['id', 'imagePrompt', 'caption', 'dialogue', 'mood']
                     }
                   }
                 },
@@ -1382,10 +1535,15 @@ Please output a clean, valid JSON matching the specified response schema.
       if (getLatestHfToken()) {
         try {
           console.log("[Server Decompose] Gemini models exhausted or rate-limited. Attempting fallback with Hugging Face LLM (Gemma 3 / Llama 3.2 / Qwen)...");
-          const hfPrompt = `Decompose this comic story into ${layout} sequential panels in strict JSON format.
+          const hfPrompt = `Decompose and richly expand this comic story into ${layout} sequential pages/panels in strict JSON format.
 Story: ${storyText}
 Language: ${language}
 Characters: ${JSON.stringify(characters.map((c: any) => c.name))}
+
+CRITICAL LENGTH REQUIREMENT:
+- For every single panel, "caption" MUST be a LONG, ELABORATE, deeply detailed storybook narrative paragraph of 7 to 12 full sentences (100 to 160 words per panel) in ${language}. Describe the setting, sensory atmosphere, character thoughts, emotions, and plot progression in rich literary detail. NEVER write short 1-2 sentence summaries!
+- For every single panel, "dialogue" MUST be an expressive, multi-sentence character conversation or speech (2 to 4 full sentences) in ${language}.
+- CRITICAL CHILDHOOD MANDATE: ComicsKido is designed for children. Any protagonist or child character MUST ALWAYS be described as a young child (around 5 to 8 years old). NEVER describe child characters as adults, grown men/women, or teenagers. NO beards, NO stubble, NO facial hair.
 
 Output ONLY a JSON object matching this schema:
 {
@@ -1395,16 +1553,17 @@ Output ONLY a JSON object matching this schema:
     {
       "id": "1",
       "imagePrompt": "Detailed scene artwork prompt in English describing characters, clothing, background and atmosphere",
-      "caption": "Storyteller caption in ${language}",
-      "dialogue": "Short spoken line in ${language}",
+      "caption": "Long, elaborate 7-12 sentence storybook narrative paragraph (100-160 words) in ${language}",
+      "dialogue": "Rich 2-4 sentence spoken character dialogue in ${language}",
       "mood": "happy"
     }
   ]
 }`;
           const hfRes = await generateTextWithHuggingFace(
             hfPrompt, 
-            "You are a professional comic book writer and storyboard artist. Output ONLY valid JSON matching the requested schema without markdown or introductory commentary.", 
-            "google/gemma-3-4b-it"
+            "You are a master children's storybook author and comic book storyboard artist. Write long, richly elaborated multi-sentence narrative chapters for every panel. Output ONLY valid JSON matching the requested schema without markdown or introductory commentary.", 
+            "google/gemma-3-4b-it",
+            4096
           );
 
           let cleanJson = hfRes.text.trim();
@@ -1448,13 +1607,28 @@ Output ONLY a JSON object matching this schema:
 
 // Panel Image Generator API
 app.post("/api/gemini/generate-panel-image", async (req, res) => {
-  const { prompt, artStyle, imageEngine, hfModel, geminiModel, pollinationsModel, allowAutoFallback } = req.body;
+  const { prompt, artStyle, imageEngine, hfModel, geminiModel, pollinationsModel, allowAutoFallback, characterAvatarUrl } = req.body;
   const targetStyle = artStyle || 'vibrant';
   const selectedEngine = imageEngine === 'huggingface' ? 'huggingface' : imageEngine === 'pollinations' ? 'pollinations' : 'gemini';
   const autoFallback = allowAutoFallback === true;
 
   try {
     const resultUrl = await withRetry(async () => {
+      // Extract reference character avatar for direct multimodal consistency
+      let referenceImage: { mimeType: string; data: string } | undefined;
+      if (characterAvatarUrl && selectedEngine === 'gemini') {
+        try {
+          if (characterAvatarUrl.startsWith("data:image/")) {
+            const match = characterAvatarUrl.match(/^data:([^;]+);base64,(.+)$/);
+            if (match) {
+              referenceImage = { mimeType: match[1], data: match[2] };
+            }
+          }
+        } catch (photoErr) {
+          console.warn("[Server Panel Gen] Could not parse character avatar for multimodal panel pass:", photoErr);
+        }
+      }
+
       // Check for translation
       // Convert any Hebrew elements in the prompt to English for full consistency
       let englishPrompt = prompt;
@@ -1486,33 +1660,51 @@ TEXT: "${prompt}"`,
       }
 
       const stylePrompts: Record<string, string> = {
-        vibrant: "An extremely detailed, rich modern graphic novel comic panel banner, comic book style, bold black ink cartoon outlines, vibrant and highly saturated professional comic colors, gorgeous cinematic drop-shadows and beautiful key lighting, clean detailed character illustrations, rich sequential comic book artist rendering, child-friendly but highly professional",
-        colorful: "An ultra-bright, joyful neon pop-art children's comic book panel illustration, bursting with rainbow-saturated primary colors, crisp black comic ink outlines, playful sparkles and dynamic expressive characters, high-production storybook art",
-        sketched: "A highly detailed and rich hand-drawn graphic novel sketch panel, charcoal and dark pencil shading textures, strong expressive inked outlines, professional hand-drawn classic comic book style, dramatic hand-made hatch marks, exceptionally detailed environment backdrop, high production comic book artwork",
-        watercolor: "A stunningly rich, detailed watercolor whimsical storybook comic book panel, ink-wash comic book aesthetic, soft beautiful wet-on-wet watercolor textures, elegant delicate black outlines, magical storytelling atmosphere with deep ambient fog, rich depth of space and highly detailed painted backgrounds",
-        noir: "A magnificent dark film noir comic book splash panel, dramatic deep cinematic ink block-shadows, harsh high-contrast chiaroscuro lighting, highly detailed black and white comic book engraving style, crisp vintage drama lines, moody classic crime graphic novel aesthetic",
-        'classic-golden-age': "A gorgeous retro 1950s golden age comic book panel, rich vintage Ben-Day dots shading textures, thick bold black line art illustration, classic half-tone comic patterns, nostalgic 50s ink colors, premium retro pop art illustration",
-        manga: "A rich and spectacular manga graphic novel comic panel layout, professional high-end anime/manga screen tone patterns, highly expressive manga face art, pristine clean outline ink work, dynamic depth perspective, highly detailed custom anime environmental background",
-        tintin: "A perfect Franco-Belgian Ligne Claire comic strip panel, inspired by Hergé's Tintin style, thin uniform clean black outlines, flat rich high-contrast colors, beautifully hand-detailed elegant background, minimalist yet incredibly detailed European cartoon art",
-        asterix: "A lovely and classic vibrant European cartoon comic book panel, inspired by Albert Uderzo's Asterix, highly expressive and funny character gestures, rich saturated cartoon shades, bold inked outlines, beautiful dynamic comic composition, highly detailed humorous European graphic novel art",
-        marvel: "A high-end hyper-detailed modern superhero comic book splash panel, professional cinematic lighting action shot, dramatic superhero style, rich dynamic energy spark effects, complex muscular outlines, highly detailed intense action scene, premium digital gradient coloring, block shadows",
-        dc: "A classic heroic DC-style comic book panel, iconic superhero dynamic perspective composition, bold graphic shading and dramatic cross-hatching, rich highly-saturated colors, epic perspective, pristine hand-drawn line art, masterwork professional comic book illustration"
+        vibrant: "AUTHENTIC MODERN VIBRANT GRAPHIC NOVEL ART: Rich cinematic color grading, bold clean black ink comic outlines, professional sequential graphic novel comic panel illustration, lush atmospheric lighting, highly polished high-production comic artwork",
+        colorful: "AUTHENTIC ULTRA-VIVID NEON POP-ART COMIC: High-saturation bright rainbow color palette, joyful electric hues, sparkling whimsical children's storybook comic illustration, clean crisp cartoon line-art, bursting with playful energy",
+        sketched: "AUTHENTIC HAND-DRAWN GRAPHITE & CHARCOAL SKETCH ART: Expressive graphite pencil and charcoal drawing, visible artistic cross-hatching and shading, fine paper grain texture, dramatic hand-made pencil hatch marks, classic fine-art graphic novel sketch, monochrome pencil and ink tones",
+        watercolor: "AUTHENTIC HAND-PAINTED WATERCOLOR STORYBOOK ART: Soft translucent wet-on-wet watercolor washes, delicate fluid pigment bleeding, visible cold-press watercolor paper texture, fine dipping-pen ink linework, enchanting whimsical storybook comic illustration",
+        noir: "AUTHENTIC FILM NOIR GRAPHIC NOVEL ART: Dramatic high-contrast black and white chiaroscuro ink illustration, pitch-black deep ink block shadows, stark white highlights, moody vintage crime detective graphic novel aesthetic, cinematic low-key lighting, strictly monochrome black and white ink only, zero color",
+        'classic-golden-age': "AUTHENTIC 1950s VINTAGE GOLDEN AGE COMIC: Authentic retro CMYK 4-color press print, visible mechanical Ben-Day dots halftone pattern, yellowed vintage comic book newsprint paper texture, bold black ink outlines, nostalgic mid-century pop-art illustration",
+        manga: "AUTHENTIC JAPANESE MANGA ART: Black and white ink line art, classic manga screentone dot shading, monochrome tones, clean expressive Japanese manga characters, dynamic perspective, professional manga tankobon page illustration. Strictly monochrome, black and white only, zero color, no western cartoon palette",
+        tintin: "AUTHENTIC FRANCO-BELGIAN LIGNE CLAIRE COMIC ART: Pure Hergé Tintin style, crisp uniform thin black outline contours with no line weight variation, flat solid color planes, zero gradients, zero shadows, clean elegant European classic comic strip panel",
+        asterix: "AUTHENTIC CLASSIC EUROPEAN BANDE DESSINÉE: Authentic Albert Uderzo Asterix style, dynamic energetic humorous caricature linework, vibrant rich cartoon gouache colors, expressive comedic expressions, classic French-Belgian comic illustration",
+        marvel: "AUTHENTIC MODERN DYNAMIC MARVEL SUPERHERO COMIC ART: Hyper-detailed modern action comic splash panel, cinematic dynamic camera angle, intense rim lighting, dramatic energy effects, athletic musculature, bold digital superhero comic book coloring",
+        dc: "AUTHENTIC ICONIC DC GRAPHIC NOVEL ART: Epic heroic superhero composition, deep majestic chiaroscuro cross-hatching, bold dark shadows, saturated iconic comic colors, masterwork superhero graphic novel illustration"
       };
 
-      const extraRequirements = " This is a panel from a cohesive, beautiful, sequential comic book series with professional ink line-art. Ensure elegant camera perspective, and a rich, fully drawn background environment (grass, trees, sky, or rooms with detailed furniture) to make the panel look very elaborate and high-production value. Do NOT render any text, letters, or dialogue speech bubbles inside the drawing.";
+      const extraRequirements = " This is a panel from a cohesive, beautiful, sequential comic book series with professional ink line-art. Ensure elegant camera perspective, and a rich, fully drawn background environment (grass, trees, sky, or rooms with detailed furniture) to make the panel look very elaborate and high-production value. Do NOT render any text, letters, words, or dialogue speech bubbles inside the drawing.";
       const baseStyle = stylePrompts[targetStyle] || stylePrompts.vibrant;
 
       const promptLower = englishPrompt.toLowerCase();
-      let childSafetyAdjustment = "";
-      if (/\b(child|kid|boy|girl|toddler|baby|infant|little one|youngster|son|daughter)\b/i.test(promptLower)) {
-        childSafetyAdjustment = " SCENE CONSISTENCY: Any child characters in this scene must be rendered as sweet young children with soft, youthful, round facial features, while adult characters in the same scene must be drawn as distinct mature adults with accurate age representation (absolutely no beards or stubble on the children, but normal adult characteristics for the adults).";
+      const hasChildClues = /\b(child|kid|boy|girl|toddler|baby|infant|little one|youngster|son|daughter|hero)\b/i.test(promptLower) || !!referenceImage;
+
+      // Sanitize rogue adult terms if this is a child comic
+      let sanitizedPrompt = englishPrompt;
+      if (hasChildClues) {
+        sanitizedPrompt = sanitizedPrompt
+          .replace(/\b(an adult man|a man|young adult man|mature man)\s+(in his\s+[2345]0s\b)?/gi, "a young child (around 6-7 years old)")
+          .replace(/\b(adult woman|young adult woman)\s+(in her\s+[2345]0s\b)?/gi, "a young child girl (around 6-7 years old)")
+          .replace(/\bwith short beard and stubble\b/gi, "with a smooth, clean childlike face")
+          .replace(/\bwith light stubble\b/gi, "with a smooth childlike face")
+          .replace(/\b(beard|stubble|5 o'clock shadow|facial hair)\b/gi, "");
       }
 
-      const fullPanelPrompt = `PROMPT: ${englishPrompt}.${childSafetyAdjustment}
-STYLE: This must be a magnificent graphic novel comic illustration rendered in ${targetStyle} style: ${baseStyle}.
-CONSISTENCY RULES: The character(s) drawn MUST look exactly like the specific visual blueprints and physical details given in the PROMPT section. Keep their face details, gender, skin likeness, precise hair style and hair color, clothing outfits, and accessories completely identical to maintain perfect character model consistency. No written words or speech balloons. ${extraRequirements}`;
+      let childSafetyAdjustment = "";
+      if (hasChildClues) {
+        childSafetyAdjustment = " STRICT CHILD PROTAGONIST MANDATE: The protagonist is a SWEET YOUNG CHILD (around 5 to 8 years old). NEVER age the child into an adult, grown man, or teenager. The child MUST have soft rounded childlike facial features, youthful skin, kid-proportioned stature, and ABSOLUTELY ZERO facial hair, ZERO beard, ZERO stubble, ZERO mustache.";
+      }
 
-      return await generateImageWithFallback(fullPanelPrompt, "1:1", selectedEngine, hfModel, geminiModel, pollinationsModel, autoFallback, 'PANEL_GEN');
+      let avatarRefText = "";
+      if (referenceImage) {
+        avatarRefText = " CANONICAL AVATAR FIDELITY: The primary character MUST look identical to the young child depicted in the attached reference avatar (maintain their exact child age, face, hair, and clothing).";
+      }
+
+      const fullPanelPrompt = `ART STYLE MANDATE: ${baseStyle}.
+SCENE: ${sanitizedPrompt}.${childSafetyAdjustment}${avatarRefText}
+CONSISTENCY RULES: The character(s) drawn MUST look exactly like the specific visual blueprints and physical details given in the SCENE section. Keep their face details, gender, skin likeness, precise hair style and hair color, clothing outfits, and accessories completely identical to maintain perfect character model consistency. No written words, letters, or speech balloons. ${extraRequirements}`;
+
+      return await generateImageWithFallback(fullPanelPrompt, "1:1", selectedEngine, hfModel, geminiModel, pollinationsModel, autoFallback, 'PANEL_GEN', referenceImage, targetStyle);
     });
     recordModelUsage('panel', prompt || 'Comic Panel', selectedEngine, resultUrl.modelUsed, 'success');
     res.json({ imageUrl: resultUrl.imageUrl, modelUsed: resultUrl.modelUsed });
@@ -1529,9 +1721,9 @@ CONSISTENCY RULES: The character(s) drawn MUST look exactly like the specific vi
   }
 });
 
-// Character Portrait Generator API
+// Character Portrait Generator API (Fast 1-Step Multimodal Direct Photo-to-Avatar)
 app.post("/api/gemini/generate-character-image", async (req, res) => {
-  const { name, description, artStyle, imageEngine, hfModel, geminiModel, pollinationsModel, allowAutoFallback } = req.body;
+  const { name, description, artStyle, imageEngine, hfModel, geminiModel, pollinationsModel, allowAutoFallback, photoUrl } = req.body;
   const targetStyle = artStyle || 'vibrant';
   const selectedEngine = imageEngine === 'huggingface' ? 'huggingface' : imageEngine === 'pollinations' ? 'pollinations' : 'gemini';
   const autoFallback = allowAutoFallback === true;
@@ -1550,6 +1742,7 @@ app.post("/api/gemini/generate-character-image", async (req, res) => {
       `Engine: ${selectedEngine}`,
       `Requested model: ${requestedModel}`,
       `Art style: ${targetStyle}`,
+      `Direct Reference Photo: ${photoUrl ? 'YES (Single-Shot Multimodal)' : 'NO'}`,
       `AutoFallback: ${autoFallback ? 'ON' : 'OFF'}`,
       `Incoming description (${(description || '').length} chars):`,
       description || '(empty)',
@@ -1562,27 +1755,45 @@ app.post("/api/gemini/generate-character-image", async (req, res) => {
     let isChildFlag = false;
 
     const resultUrl = await withRetry(async () => {
-      // Step 1: translate description if needed
-      let englishDesc = description;
-      const hasHebrew = /[\u0590-\u05FF]/.test(description);
-      if (hasHebrew) {
+      // Extract reference photo inlineData for direct single-shot multimodal avatar rendering
+      let referenceImage: { mimeType: string; data: string } | undefined;
+      if (photoUrl && selectedEngine === 'gemini') {
         try {
-          const modelsList = ["gemini-3.6-flash", "gemini-3.5-flash", "gemini-3.7-flash", "gemini-3.8-flash"];
-          let transResponse = null;
-          for (const model of modelsList) {
-            try {
-              transResponse = await ai.models.generateContent({
-                model,
-                contents: `Translate this Hebrew character description directly into clean descriptive English for an image generator. Output only the English translation. \n TEXT: "${description}"`,
-              });
-              if (transResponse && transResponse.text) {
-                break;
+          if (photoUrl.startsWith("data:image/")) {
+            const match = photoUrl.match(/^data:([^;]+);base64,(.+)$/);
+            if (match) {
+              referenceImage = { mimeType: match[1], data: match[2] };
+            }
+          } else if (photoUrl.startsWith("http://") || photoUrl.startsWith("https://")) {
+            const imgRes = await fetch(photoUrl, {
+              headers: { Accept: "image/*", "User-Agent": "ComicsKido-AIStudio/1.0" },
+            });
+            if (imgRes.ok) {
+              const contentType = imgRes.headers.get("content-type") || "image/jpeg";
+              const buffer = Buffer.from(await imgRes.arrayBuffer());
+              if (buffer.length > 0) {
+                referenceImage = {
+                  mimeType: contentType.startsWith("image/") ? contentType.split(";")[0].trim() : "image/jpeg",
+                  data: buffer.toString("base64"),
+                };
               }
-            } catch (e) {
-              console.warn(`[Server Char Translate] Model ${model} unavailable, trying backup...`);
             }
           }
-          if (transResponse && transResponse.text) {
+        } catch (photoErr) {
+          console.warn("[Server Char Portrait] Could not parse reference photo for direct multimodal pass:", photoErr);
+        }
+      }
+
+      // Only run translation if NOT using Gemini (Gemini natively understands Hebrew & multilingual prompts in 1 shot)
+      let englishDesc = description || '';
+      const hasHebrew = /[\u0590-\u05FF]/.test(englishDesc);
+      if (hasHebrew && selectedEngine !== 'gemini') {
+        try {
+          const transResponse = await ai.models.generateContent({
+            model: "gemini-3.6-flash",
+            contents: `Translate this Hebrew character description directly into clean descriptive English for an image generator. Output only the English translation.\nTEXT: "${englishDesc}"`,
+          });
+          if (transResponse?.text) {
             englishDesc = transResponse.text.trim();
           }
         } catch (transErr) {
@@ -1590,34 +1801,36 @@ app.post("/api/gemini/generate-character-image", async (req, res) => {
         }
       }
 
-      const isChild = isCharacterChild(englishDesc, name);
+      const isChild = isCharacterChild(englishDesc, name || '');
       isChildFlag = isChild;
 
       const stylePrompts: Record<string, string> = {
-        vibrant: "Graphic novel style character portrait illustration, vibrant colors, clean lines",
-        colorful: "Super colorful joyful pop-art comic character portrait illustration, bright rainbow palette, bold clean ink lines",
-        sketched: "Hand-drawn character portrait sketch, pencil textures, expressive ink outlines",
-        watercolor: "Watercolor storybook character portrait, warm soft colors, clean outlines",
-        noir: "Film noir style hand-drawn chalk/ink character portrait, highly contrast dramatic shadows",
-        'classic-golden-age': "1950s retro comic book style character portrait, Ben-Day dot textures, bold ink",
-        manga: "Anime/Manga style character portrait, highly expressive face, clean lines",
-        tintin: "Ligne Claire character portrait inspired by Tintin, uniform outlines, clean simple colors",
-        asterix: "Charismatic European comic character portrait cartoon style, inspired by Asterix, funny features",
-        marvel: "Modern Marvel-style cinematic digital comic character portrait, detailed shading, heroic lighting",
-        dc: "Classic superhero comic style character portrait, bold action lines, comic book coloring"
+        vibrant: "Graphic novel style character portrait illustration, rich vibrant colors, clean ink lines",
+        colorful: "Super colorful joyful neon pop-art comic character portrait illustration, bright rainbow palette, bold clean ink lines",
+        sketched: "Authentic hand-drawn graphite and charcoal character portrait sketch, visible pencil shading and hatching textures, expressive ink outlines, monochrome pencil drawing",
+        watercolor: "Hand-painted watercolor storybook character portrait, warm soft wet-on-wet watercolor washes, delicate dipping pen outlines, fine paper texture",
+        noir: "Authentic film noir character portrait, dramatic high-contrast black and white chiaroscuro shadows, stark ink lines, strictly monochrome black and white ink only, no color",
+        'classic-golden-age': "1950s retro golden age comic book character portrait, authentic Ben-Day dots halftone texture, bold vintage ink lines",
+        manga: "Authentic Japanese manga character portrait, black and white ink line art, authentic screentone dot shading, expressive manga facial features, strictly monochrome black and white only, no color",
+        tintin: "Franco-Belgian Ligne Claire character portrait inspired by Tintin, uniform thin black outlines, flat clean colors, European bande dessinée",
+        asterix: "Charismatic European cartoon character portrait, inspired by Asterix, funny expressive caricature features, gouache cartoon colors",
+        marvel: "Modern Marvel-style cinematic superhero character portrait, dramatic rim lighting, dynamic detailed musculature, comic book coloring",
+        dc: "Classic DC superhero graphic novel character portrait, iconic cross-hatching, heroic bold shadows, comic book illustration"
       };
 
       const stylePrefix = stylePrompts[targetStyle] || stylePrompts.vibrant;
       let finalPrompt = "";
 
-      if (isChild) {
+      if (referenceImage) {
+        finalPrompt = `${stylePrefix}. Transform the subject in the attached reference photograph into a comic book character portrait avatar named ${name_clean(name || 'Hero')}. CRITICAL: Preserve the exact person or pet from the photo — keep their exact hair color, hairstyle, apparent age, eye color, facial features, glasses, and outfit colors. ${englishDesc ? `Additional traits: ${englishDesc}.` : ''} Simple minimalist studio backdrop, clean comic book illustration, looking forward, no text.`;
+      } else if (isChild) {
         const cleanedDesc = englishDesc
           .replace(/\b(adult|mature|man|woman|guy|lady|gentleman|father|mother|parent|grandparent)\b/gi, "child")
           .replace(/\bbeard|stubble|facial hair|mustache|wrinkles|old\b/gi, "");
 
-        finalPrompt = `${stylePrefix}. Close-up character portrait of a child named ${name_clean(name)}. The child has soft, sweet, rounded juvenile features, a bright and happy child-like expression, smooth skin, and friendly kid eyes. Physical description: ${cleanedDesc}. Simple minimalist studio backdrop. Clean artistic style, focused, looking forward.`;
+        finalPrompt = `${stylePrefix}. Close-up character portrait of a child named ${name_clean(name || 'Hero')}. The child has soft, sweet, rounded juvenile features, a bright and happy child-like expression, smooth skin, and friendly kid eyes. Physical description: ${cleanedDesc}. Simple minimalist studio backdrop. Clean artistic style, focused, looking forward.`;
       } else {
-        finalPrompt = `${stylePrefix}. Close-up character portrait of an adult named ${name_clean(name)}. The adult has clear, structured mature facial details, realistic adult features, and an expressive natural adult look. Physical description: ${englishDesc}. Simple minimalist studio backdrop. Clean artistic style, focused, looking forward.`;
+        finalPrompt = `${stylePrefix}. Close-up character portrait of ${name_clean(name || 'Hero')}. Clear, expressive facial details. Physical description: ${englishDesc}. Simple minimalist studio backdrop. Clean artistic style, focused, looking forward.`;
       }
 
       finalPromptUsed = finalPrompt;
@@ -1628,6 +1841,7 @@ app.post("/api/gemini/generate-character-image", async (req, res) => {
         title: `Avatar FINAL PROMPT sent to ${selectedEngine} for '${name || 'Character'}'`,
         details: [
           `Character: ${name || '(unnamed)'}`,
+          `Direct Photo Multimodal: ${!!referenceImage}`,
           `IsChild: ${isChild}`,
           `Art style: ${targetStyle}`,
           `Engine: ${selectedEngine}`,
@@ -1641,9 +1855,9 @@ app.post("/api/gemini/generate-character-image", async (req, res) => {
         model: requestedModel,
       });
 
-      console.log(`[Server Char Portrait] FINAL PROMPT for '${name}':\n${finalPrompt}`);
+      console.log(`[Server Char Portrait] FINAL PROMPT for '${name}' (MultimodalPhoto=${!!referenceImage}):\n${finalPrompt}`);
 
-      return await generateImageWithFallback(finalPrompt, "1:1", selectedEngine, hfModel, geminiModel, pollinationsModel, autoFallback, 'AVATAR_GEN');
+      return await generateImageWithFallback(finalPrompt, "1:1", selectedEngine, hfModel, geminiModel, pollinationsModel, autoFallback, 'AVATAR_GEN', referenceImage, targetStyle);
     });
     recordModelUsage('avatar', name || 'Character Avatar', selectedEngine, resultUrl.modelUsed, 'success');
     pushServerLog({
@@ -1806,6 +2020,123 @@ app.post("/api/generate-comic-panel", async (req, res) => {
   } catch (error: any) {
     console.error('[HF Pipeline Error]:', error);
     res.status(500).json({ error: error?.message || 'Failed to process the comic pipeline.' });
+  }
+});
+
+// Reliable Multi-Language & Hebrew Story Narration TTS Proxy API
+function splitTextIntoTtsChunks(text: string, maxLen: number = 175): string[] {
+  const cleaned = (text || "").replace(/\s+/g, " ").trim();
+  if (!cleaned) return [];
+  // Split on sentence boundaries first
+  const rawSentences = cleaned.split(/(?<=[.!?।。！？\n])\s+/);
+  const chunks: string[] = [];
+  let current = "";
+
+  for (const sentence of rawSentences) {
+    if (!sentence) continue;
+    if ((current + " " + sentence).trim().length <= maxLen) {
+      current = (current + " " + sentence).trim();
+    } else {
+      if (current) chunks.push(current);
+      if (sentence.length <= maxLen) {
+        current = sentence;
+      } else {
+        // Split very long sentence by words
+        const words = sentence.split(" ");
+        current = "";
+        for (const w of words) {
+          if ((current + " " + w).trim().length <= maxLen) {
+            current = (current + " " + w).trim();
+          } else {
+            if (current) chunks.push(current);
+            current = w.slice(0, maxLen);
+          }
+        }
+      }
+    }
+  }
+  if (current) chunks.push(current);
+  return chunks;
+}
+
+// In-memory TTS audio cache for instant sub-millisecond re-reading of comic panels
+const ttsAudioCache = new Map<string, string>();
+
+app.post("/api/tts", async (req, res) => {
+  try {
+    const rawText = String(req.body?.text || "").trim();
+    const reqLang = String(req.body?.lang || "en").toLowerCase();
+    if (!rawText) {
+      return res.status(400).json({ error: "Text is required for TTS" });
+    }
+
+    // Auto-detect Hebrew script even if UI language is set to something else
+    const hasHebrew = /[\u0590-\u05FF]/.test(rawText);
+    const tl = hasHebrew
+      ? "he"
+      : reqLang.startsWith("he")
+      ? "he"
+      : reqLang.startsWith("fr")
+      ? "fr"
+      : reqLang.startsWith("es")
+      ? "es"
+      : reqLang.startsWith("de")
+      ? "de"
+      : "en";
+
+    const cacheKey = `${tl}:${rawText}`;
+    if (ttsAudioCache.has(cacheKey)) {
+      return res.json({
+        audioDataUrl: ttsAudioCache.get(cacheKey),
+        langUsed: tl,
+        cached: true,
+      });
+    }
+
+    const chunks = splitTextIntoTtsChunks(rawText, 175);
+
+    // Parallel fetch all audio segments simultaneously to reduce latency by ~75%
+    const audioBuffers = await Promise.all(
+      chunks.map(async (chunk) => {
+        const ttsUrl = `https://translate.google.com/translate_tts?ie=UTF-8&client=tw-ob&tl=${encodeURIComponent(tl)}&q=${encodeURIComponent(chunk)}`;
+        const response = await fetch(ttsUrl, {
+          headers: {
+            "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/122.0.0.0 Safari/537.36",
+            "Referer": "https://translate.google.com/",
+          },
+        });
+        if (!response.ok) {
+          throw new Error(`TTS upstream returned HTTP ${response.status}`);
+        }
+        const arrayBuf = await response.arrayBuffer();
+        return Buffer.from(arrayBuf);
+      })
+    );
+
+    const validBuffers = audioBuffers.filter(b => b.length > 0);
+    if (validBuffers.length === 0) {
+      throw new Error("Empty audio returned from TTS provider");
+    }
+
+    const combined = Buffer.concat(validBuffers);
+    const base64Audio = combined.toString("base64");
+    const audioDataUrl = `data:audio/mpeg;base64,${base64Audio}`;
+
+    // Cache up to 100 recent spoken panels
+    if (ttsAudioCache.size > 100) {
+      const firstKey = ttsAudioCache.keys().next().value;
+      if (firstKey) ttsAudioCache.delete(firstKey);
+    }
+    ttsAudioCache.set(cacheKey, audioDataUrl);
+
+    res.json({
+      audioDataUrl,
+      langUsed: tl,
+      chunksCount: chunks.length,
+    });
+  } catch (err: any) {
+    console.error("[Server TTS Error]:", err?.message || err);
+    res.status(500).json({ error: err?.message || "TTS generation failed" });
   }
 });
 
@@ -2054,36 +2385,63 @@ app.get(["/api/gemini/model-usage-summary", "/api/model-usage-summary"], (req, r
 // Development & Production Setup
 // -------------------------------------------------------------
 
+function advanceBuildNumberOnStartup() {
+  try {
+    const appTsxPath = path.join(process.cwd(), "src", "App.tsx");
+    if (!fs.existsSync(appTsxPath)) return;
+    const content = fs.readFileSync(appTsxPath, "utf8");
+    const match = content.match(/const BUILD_NUMBER = '(\d{4}\.\d{2}\.\d{2})\.(\d+)';/);
+    if (!match) return;
+    const now = new Date();
+    const todayPrefix = `${now.getFullYear()}.${String(now.getMonth() + 1).padStart(2, "0")}.${String(now.getDate()).padStart(2, "0")}`;
+    const prevDate = match[1];
+    const prevSeq = parseInt(match[2], 10) || 0;
+    const nextSeq = prevDate === todayPrefix ? prevSeq + 1 : 1;
+    const nextBuild = `${todayPrefix}.${String(nextSeq).padStart(2, "0")}`;
+    const updated = content.replace(
+      /const BUILD_NUMBER = '\d{4}\.\d{2}\.\d{2}\.\d+';/,
+      `const BUILD_NUMBER = '${nextBuild}';`
+    );
+    if (updated !== content) {
+      fs.writeFileSync(appTsxPath, updated, "utf8");
+      console.log(`[Server] Auto-advanced BUILD_NUMBER to ${nextBuild}`);
+    }
+  } catch (err) {
+    console.warn("[Server] Could not auto-advance BUILD_NUMBER:", err);
+  }
+}
+
 async function startServer() {
+  const httpServer = http.createServer(app);
+
   if (process.env.NODE_ENV !== "production") {
+    advanceBuildNumberOnStartup();
     // Development mode setup with Vite dev server middleware
+    const hmrEnabled = process.env.DISABLE_HMR !== 'true';
     const vite = await createViteServer({
       server: {
         middlewareMode: true,
-        // HMR remounts App mid-generation and dumps users back to story/layout.
-        // Enable only with ENABLE_HMR=true.
-        hmr: process.env.ENABLE_HMR === 'true',
-        watch:
-          process.env.ENABLE_HMR === 'true'
-            ? {
-                ignored: [
-                  '**/model_usage_history.json',
-                  '**/.data/**',
-                  '**/server.ts',
-                  '**/.env',
-                  '**/.env.*',
-                  '**/node_modules/**',
-                  '**/.git/**',
-                ],
-              }
-            : null,
+        // Attach HMR websocket to httpServer on port 3000 instead of standalone port 24678
+        hmr: hmrEnabled ? { server: httpServer } : false,
+        ws: hmrEnabled ? undefined : false,
+        watch: {
+          ignored: [
+            '**/model_usage_history.json',
+            '**/.data/**',
+            '**/server.ts',
+            '**/.env',
+            '**/.env.*',
+            '**/node_modules/**',
+            '**/.git/**',
+          ],
+        },
       },
       appType: "spa",
     });
     app.use(vite.middlewares);
     console.log(
       `[Server] Vite development middleware mounted successfully. (HMR: ${
-        process.env.ENABLE_HMR === 'true' ? 'ON' : 'OFF'
+        hmrEnabled ? 'ON (shared port 3000)' : 'OFF'
       })`
     );
   } else {
@@ -2096,7 +2454,38 @@ async function startServer() {
     console.log("[Server] Static production paths declared.");
   }
 
-  app.listen(PORT, "0.0.0.0", () => {
+  httpServer.on("error", (err: any) => {
+    if (err.code === "EADDRINUSE") {
+      console.warn(`[Server] Port ${PORT} is busy. Freeing stale process on port ${PORT} and retrying...`);
+      try {
+        if (process.platform === "win32") {
+          const out = execSync(`netstat -ano | findstr :${PORT}`, { encoding: "utf8" });
+          const pids = new Set<string>();
+          for (const line of out.split(/\r?\n/)) {
+            if (line.includes("LISTENING")) {
+              const parts = line.trim().split(/\s+/);
+              const pid = parts[parts.length - 1];
+              if (pid && pid !== "0" && pid !== String(process.pid)) {
+                pids.add(pid);
+              }
+            }
+          }
+          for (const pid of pids) {
+            try { execSync(`taskkill /F /PID ${pid}`, { stdio: "ignore" }); } catch (_) {}
+          }
+        } else {
+          try { execSync(`fuser -k ${PORT}/tcp`, { stdio: "ignore" }); } catch (_) {}
+        }
+      } catch (_) {}
+      setTimeout(() => {
+        httpServer.listen(PORT);
+      }, 600);
+    } else {
+      console.error("[Server] HTTP server error:", err);
+    }
+  });
+
+  httpServer.listen(PORT, () => {
     console.log(`[Server] Server listening on http://localhost:${PORT}`);
     printModelUsageSummaryReport();
   });

@@ -84,7 +84,7 @@ export async function translateToEnglishIfNeeded(text: string): Promise<string> 
     level: 'info',
     title: 'Translating text to English',
     details: `Input snippet: "${text.substring(0, 60)}..."`,
-    model: 'gemini-2.5-flash',
+    model: 'gemini-3.5-flash',
   });
 
   try {
@@ -100,7 +100,7 @@ export async function translateToEnglishIfNeeded(text: string): Promise<string> 
       title: 'Translation complete',
       details: `Translated text: "${(data.text || '').substring(0, 60)}..."`,
       durationMs: duration,
-      model: 'gemini-2.5-flash',
+      model: 'gemini-3.5-flash',
     });
     return data.text || text;
   } catch (err: any) {
@@ -186,23 +186,17 @@ export type GeminiStorySubModel =
   | 'gemini-3.7-flash'
   | 'gemini-3.6-flash'
   | 'gemini-3.5-flash'
+  | 'gemini-3.1-flash-lite'
   | 'gemini-3.1-pro-preview';
 
 export type HfStorySubModel = 
   | 'Qwen/Qwen2.5-72B-Instruct'
   | 'meta-llama/Llama-3.3-70B-Instruct'
-  | 'Qwen/Qwen2.5-7B-Instruct'
-  | 'meta-llama/Llama-3.2-3B-Instruct'
   | 'google/gemma-3-27b-it'
   | 'google/gemma-3-4b-it';
 
 const VALID_HF_IMAGE_MODELS: HuggingFaceSubModel[] = [
   'black-forest-labs/FLUX.1-schnell',
-  'black-forest-labs/FLUX.1-dev',
-  'stabilityai/stable-diffusion-3.5-large',
-  'stabilityai/stable-diffusion-3.5-large-turbo',
-  'ByteDance/SDXL-Lightning',
-  'stabilityai/stable-diffusion-xl-base-1.0',
 ];
 
 const VALID_GEMINI_IMAGE_MODELS: GeminiImageSubModel[] = [
@@ -220,14 +214,13 @@ const VALID_GEMINI_STORY_MODELS: GeminiStorySubModel[] = [
   'gemini-3.7-flash',
   'gemini-3.6-flash',
   'gemini-3.5-flash',
+  'gemini-3.1-flash-lite',
   'gemini-3.1-pro-preview',
 ];
 
 const VALID_HF_STORY_MODELS: HfStorySubModel[] = [
   'Qwen/Qwen2.5-72B-Instruct',
   'meta-llama/Llama-3.3-70B-Instruct',
-  'Qwen/Qwen2.5-7B-Instruct',
-  'meta-llama/Llama-3.2-3B-Instruct',
   'google/gemma-3-27b-it',
   'google/gemma-3-4b-it',
 ];
@@ -257,7 +250,7 @@ let activePollinationsSubModel: PollinationsSubModel = (
 
 let autoFallbackEnabled: boolean = typeof localStorage !== 'undefined' ? localStorage.getItem('comicskido_auto_fallback') === 'true' : false;
 
-let activeStoryEngine: StoryEngine = (typeof localStorage !== 'undefined' && (localStorage.getItem('comicskido_story_engine') as StoryEngine)) || 'gemini';
+let activeStoryEngine: StoryEngine = 'gemini';
 const rawSavedStoryModel = typeof localStorage !== 'undefined' ? localStorage.getItem('comicskido_gemini_story_sub_model') : null;
 let activeGeminiStorySubModel: GeminiStorySubModel = (
   rawSavedStoryModel && VALID_GEMINI_STORY_MODELS.includes(rawSavedStoryModel as GeminiStorySubModel)
@@ -444,7 +437,8 @@ export async function generatePanelImage(
   hfSubModel?: HuggingFaceSubModel,
   geminiSubModel?: GeminiImageSubModel,
   pollinationsSubModel?: PollinationsSubModel,
-  allowAutoFallback?: boolean
+  allowAutoFallback?: boolean,
+  characterAvatarUrl?: string
 ): Promise<string> {
   const selectedEngine = engine || getActiveImageEngine();
   const selectedHfModel = hfSubModel || getActiveHfSubModel();
@@ -458,7 +452,7 @@ export async function generatePanelImage(
     category: 'PANEL_GEN',
     level: 'info',
     title: 'Requesting Panel Comic Illustration',
-    details: `Prompt: "${prompt.substring(0, 80)}..." [Engine: ${selectedEngine}, Model: ${targetModelName}, AutoFallback: ${fallbackFlag ? 'ON' : 'OFF'}]`,
+    details: `Prompt: "${prompt.substring(0, 80)}..." [Engine: ${selectedEngine}, Model: ${targetModelName}, AutoFallback: ${fallbackFlag ? 'ON' : 'OFF'}, AvatarRef: ${!!characterAvatarUrl}]`,
     model: targetModelName,
   });
 
@@ -473,7 +467,8 @@ export async function generatePanelImage(
         hfModel: selectedHfModel,
         geminiModel: selectedGeminiModel,
         pollinationsModel: selectedPollinationsModel,
-        allowAutoFallback: fallbackFlag
+        allowAutoFallback: fallbackFlag,
+        characterAvatarUrl
       }),
     });
     const duration = Date.now() - startTime;
@@ -511,7 +506,8 @@ export async function generateCharacterImage(
   hfSubModel?: HuggingFaceSubModel,
   geminiSubModel?: GeminiImageSubModel,
   pollinationsSubModel?: PollinationsSubModel,
-  allowAutoFallback?: boolean
+  allowAutoFallback?: boolean,
+  photoUrl?: string
 ): Promise<string> {
   const selectedEngine = engine || getActiveImageEngine();
   const selectedHfModel = hfSubModel || getActiveHfSubModel();
@@ -529,6 +525,7 @@ export async function generateCharacterImage(
       `Engine: ${selectedEngine}`,
       `Model: ${targetModelName}`,
       `Art style: ${artStyle}`,
+      `Direct Photo Attached: ${photoUrl ? 'YES (1-Step Multimodal)' : 'NO'}`,
       `AutoFallback: ${fallbackFlag ? 'ON' : 'OFF'}`,
       ``,
       `--- CLIENT DESCRIPTION SENT (${description.length} chars) ---`,
@@ -546,14 +543,15 @@ export async function generateCharacterImage(
       hfModel: selectedHfModel,
       geminiModel: selectedGeminiModel,
       pollinationsModel: selectedPollinationsModel,
-      allowAutoFallback: fallbackFlag
+      allowAutoFallback: fallbackFlag,
+      photoUrl
     };
 
     logger.addLog({
       category: 'AVATAR_GEN',
       level: 'info',
       title: `Avatar HTTP request body for '${name}'`,
-      details: JSON.stringify(requestBody, null, 2),
+      details: JSON.stringify({ ...requestBody, photoUrl: photoUrl ? `[Attached ${Math.round(photoUrl.length / 1024)} KB]` : undefined }, null, 2),
       model: targetModelName,
     });
 
@@ -601,9 +599,10 @@ export async function decomposeStory(
   storyText: string,
   language: Language,
   layout: PanelLayout,
-  characters: { name: string; role: string; description: string; photoUrls?: string[]; visualPrompt?: string }[],
+  characters: { name: string; role: string; description: string; photoUrls?: string[]; visualPrompt?: string; drawnPortraitUrl?: string }[],
   storyEngine?: StoryEngine,
-  storyModel?: string
+  storyModel?: string,
+  artStyle: string = "vibrant"
 ): Promise<{ title: string; panels: Panel[]; characterVisuals?: { name: string; visualPrompt: string }[]; usage?: TokenUsage; modelUsed: string }> {
   const selectedEngine = storyEngine || getActiveStoryEngine();
   const selectedModel = storyModel || (selectedEngine === 'huggingface' ? getActiveHfStorySubModel() : getActiveGeminiStorySubModel());
@@ -612,7 +611,7 @@ export async function decomposeStory(
     category: 'STORY',
     level: 'info',
     title: 'Decomposing Story into Comic Storyboard',
-    details: `Story snippet: "${storyText.substring(0, 70)}..." (${layout} panels, lang: ${language}) [Engine: ${selectedEngine}, Model: ${selectedModel}]`,
+    details: `Story snippet: "${storyText.substring(0, 70)}..." (${layout} panels, lang: ${language}, style: ${artStyle}) [Engine: ${selectedEngine}, Model: ${selectedModel}]`,
     model: selectedModel,
   });
 
@@ -625,6 +624,7 @@ export async function decomposeStory(
         language, 
         layout, 
         characters,
+        artStyle,
         storyEngine: selectedEngine,
         storyModel: selectedModel
       }),

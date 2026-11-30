@@ -4,17 +4,21 @@ Repo: https://github.com/JD007Y/ComicsKido-AIStudio
 
 ## Before you change code
 
-1. Read `README.md` (what the app is and how to run it).
+1. Read `QUICKSTART.md` / `README.md` (what the app is and how to run it).
 2. Read `AGENTS.md` and `RULES.md` (image-engine policy, secrets, architecture).
 3. Check `ticket.md` — do not start unscheduled tickets unless asked.
 
 ## Local setup
+
+Do **not** open `index.html` directly — use the Node server.
 
 ```bash
 npm install
 # Create .env with GEMINI_API_KEY (and HUGGING_FACE_TOKEN if using HF)
 npm run dev
 ```
+
+**Windows:** you can double-click `start-dev.bat` instead of `npm run dev`.
 
 App: http://localhost:3000
 
@@ -39,7 +43,7 @@ npm run build   # client + server bundle
 | New/changed models | `MODELS.md`, `src/config/models.ts` |
 | Persistence / schema | `SAVED_STORY_SPEC.md`, `src/types.ts` |
 | Product policy | `RULES.md`, `AGENTS.md` |
-| User-facing run steps | `README.md` |
+| User-facing run steps | `README.md`, `QUICKSTART.md` |
 | Planned features | `ticket.md` |
 
 ## Pull requests

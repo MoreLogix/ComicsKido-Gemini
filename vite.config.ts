@@ -16,26 +16,19 @@ export default defineConfig(({mode}) => {
       },
     },
     server: {
-      // HMR remounts App.tsx and dumps users mid-generation back to story/layout.
-      // Opt in only with ENABLE_HMR=true. AI Studio sets DISABLE_HMR=true as well.
-      hmr:
-        process.env.DISABLE_HMR === 'true' || process.env.ENABLE_HMR !== 'true'
-          ? false
-          : true,
-      watch:
-        process.env.DISABLE_HMR === 'true' || process.env.ENABLE_HMR !== 'true'
-          ? null
-          : {
-              ignored: [
-                '**/model_usage_history.json',
-                '**/.data/**',
-                '**/server.ts',
-                '**/.env',
-                '**/.env.*',
-                '**/node_modules/**',
-                '**/.git/**',
-              ],
-            },
+      watch: {
+        ignored: [
+          '**/*.md',
+          '**/ticket.md',
+          '**/model_usage_history.json',
+          '**/.data/**',
+          '**/server.ts',
+          '**/.env',
+          '**/.env.*',
+          '**/node_modules/**',
+          '**/.git/**',
+        ],
+      },
     },
   };
 });

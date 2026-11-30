@@ -27,6 +27,37 @@ function loadImage(src: string): Promise<HTMLImageElement> {
   });
 }
 
+// Helper to wrap text into an array of lines for measurement and drawing
+function computeWrappedLines(
+  ctx: CanvasRenderingContext2D,
+  text: string,
+  maxWidth: number
+): string[] {
+  const paragraphs = (text || '').split(/\r?\n/);
+  const lines: string[] = [];
+
+  for (const para of paragraphs) {
+    const words = para.trim().split(/\s+/).filter(Boolean);
+    if (words.length === 0) continue;
+    let currentLine = '';
+
+    for (let i = 0; i < words.length; i++) {
+      const testLine = currentLine ? currentLine + ' ' + words[i] : words[i];
+      const metrics = ctx.measureText(testLine);
+      if (metrics.width > maxWidth && i > 0) {
+        lines.push(currentLine);
+        currentLine = words[i];
+      } else {
+        currentLine = testLine;
+      }
+    }
+    if (currentLine) {
+      lines.push(currentLine);
+    }
+  }
+  return lines;
+}
+
 // Custom wrapped text drawer with layout support
 function wrapAndDrawText(
   ctx: CanvasRenderingContext2D,
@@ -35,26 +66,9 @@ function wrapAndDrawText(
   y: number,
   maxWidth: number,
   lineHeight: number,
-  isRtl: boolean
+  _isRtl: boolean
 ): number {
-  const words = text.split(' ');
-  const lines: string[] = [];
-  let currentLine = '';
-
-  for (let i = 0; i < words.length; i++) {
-    const testLine = currentLine ? currentLine + ' ' + words[i] : words[i];
-    const metrics = ctx.measureText(testLine);
-    if (metrics.width > maxWidth && i > 0) {
-      lines.push(currentLine);
-      currentLine = words[i];
-    } else {
-      currentLine = testLine;
-    }
-  }
-  if (currentLine) {
-    lines.push(currentLine);
-  }
-
+  const lines = computeWrappedLines(ctx, text, maxWidth);
   let currentY = y;
   lines.forEach((line) => {
     ctx.fillText(line, x, currentY);
@@ -74,12 +88,22 @@ export async function drawPanelToCanvas(
 ): Promise<HTMLCanvasElement> {
   const canvas = document.createElement('canvas');
   canvas.width = 800;
-  canvas.height = 1050; // Dynamic height for comic card: 60px header + 800px image + 190px caption/footer
 
   const ctx = canvas.getContext('2d');
   if (!ctx) throw new Error('Could not get canvas context');
 
   const isRtl = lang === 'he';
+  const textPaddingX = 44;
+  const availableWidth = canvas.width - textPaddingX * 2;
+  const captionLineHeight = 29;
+
+  // Pre-measure caption height so long 7-12 sentence stories never get clipped
+  ctx.font = isRtl
+    ? '500 20px "Rubik", "Heebo", "Varela Round", sans-serif'
+    : '500 19px "Outfit", "Inter", sans-serif';
+  const captionLines = panel.caption ? computeWrappedLines(ctx, panel.caption, availableWidth) : [];
+  const dynamicCaptionBoxHeight = Math.max(190, captionLines.length * captionLineHeight + 68);
+  canvas.height = 869 + dynamicCaptionBoxHeight;
 
   // 1. Draw solid background
   ctx.fillStyle = '#fdfcf7'; // Friendly warm canvas paper background
@@ -94,26 +118,26 @@ export async function drawPanelToCanvas(
   ctx.fillStyle = '#000000';
   ctx.fillRect(8, 8, canvas.width - 16, 65);
 
-  // Header Title
+  // Header Title (auto-fit within 520px maxWidth so long names are never chopped)
   ctx.fillStyle = '#FFB800'; // Splash of friendly color
   ctx.font = isRtl 
-    ? '900 24px "Rubik", "Heebo", "Secular One", Arial' 
-    : '900 24px "Outfit", "Bangers", Arial';
+    ? '900 22px "Rubik", "Heebo", "Secular One", Arial' 
+    : '900 22px "Outfit", "Bangers", Arial';
   ctx.textAlign = isRtl ? 'right' : 'left';
   ctx.textBaseline = 'middle';
   ctx.direction = isRtl ? 'rtl' : 'ltr';
 
-  const titleX = isRtl ? canvas.width - 40 : 40;
-  ctx.fillText(title, titleX, 40);
+  const titleX = isRtl ? canvas.width - 32 : 32;
+  ctx.fillText(title, titleX, 40, 520);
 
   // Header Panel Index Tracker
   ctx.fillStyle = '#ffffff';
-  ctx.font = 'bold 18pt "Outfit", Arial';
+  ctx.font = 'bold 16pt "Outfit", Arial';
   ctx.textAlign = isRtl ? 'left' : 'right';
   const trackerText = isRtl 
     ? `פאנל ${index} מתוך ${total}` 
     : `Panel ${index} of ${total}`;
-  const trackerX = isRtl ? 40 : canvas.width - 40;
+  const trackerX = isRtl ? 32 : canvas.width - 32;
   ctx.fillText(trackerText, trackerX, 40);
 
   // 4. Render main square illustration
@@ -148,10 +172,15 @@ export async function drawPanelToCanvas(
 
   // 5. Draw Speech Bubble Balloon (if dialogue exists)
   if (panel.dialogue) {
+    ctx.font = isRtl 
+      ? 'bold 18px "Rubik", "Heebo", sans-serif'
+      : 'italic bold 18px Arial, sans-serif';
+    const rx = 285;
+    const dialogueLines = computeWrappedLines(ctx, `"${panel.dialogue}"`, rx * 1.75);
+    const lineHeight = 23;
+    const ry = Math.max(46, Math.ceil((dialogueLines.length * lineHeight) / 2) + 22);
     const cx = 400;
-    const cy = 160;
-    const rx = 240;
-    const ry = 55;
+    const cy = 88 + ry;
 
     // Speech balloon ellipse
     ctx.lineWidth = 5;
@@ -166,7 +195,7 @@ export async function drawPanelToCanvas(
     // Tail pointing down slightly
     ctx.beginPath();
     ctx.moveTo(cx - 20, cy + ry - 2);
-    ctx.lineTo(cx - 35, cy + ry + 30);
+    ctx.lineTo(cx - 35, cy + ry + 26);
     ctx.lineTo(cx + 15, cy + ry - 2);
     ctx.closePath();
     ctx.fillStyle = '#ffffff';
@@ -174,12 +203,12 @@ export async function drawPanelToCanvas(
 
     ctx.beginPath();
     ctx.moveTo(cx - 20, cy + ry - 2);
-    ctx.lineTo(cx - 35, cy + ry + 30);
+    ctx.lineTo(cx - 35, cy + ry + 26);
     ctx.stroke();
 
     ctx.beginPath();
     ctx.moveTo(cx + 15, cy + ry - 2);
-    ctx.lineTo(cx - 35, cy + ry + 30);
+    ctx.lineTo(cx - 35, cy + ry + 26);
     ctx.stroke();
 
     // Redraw inner fill line to merge tail cleanly
@@ -192,20 +221,19 @@ export async function drawPanelToCanvas(
 
     // Write speech bubble text
     ctx.fillStyle = '#000000';
-    ctx.font = isRtl 
-      ? 'bold 20px "Rubik", "Heebo", sans-serif'
-      : 'italic bold 20px Arial, sans-serif';
     ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
+    ctx.textBaseline = 'top';
     ctx.direction = isRtl ? 'rtl' : 'ltr';
 
-    // Dialogue layout line wrap
-    wrapAndDrawText(ctx, `"${panel.dialogue}"`, cx, cy - 8, rx * 1.7, 26, isRtl);
+    const startY = cy - ((dialogueLines.length * lineHeight) / 2);
+    dialogueLines.forEach((line, idx) => {
+      ctx.fillText(line, cx, startY + idx * lineHeight);
+    });
   }
 
   // 6. Draw Comic Storyteller Caption Block at the bottom
   const captionBoxY = 861;
-  const captionBoxHeight = 181;
+  const captionBoxHeight = dynamicCaptionBoxHeight - 8;
   
   // Fill Caption box with comic parchment style
   ctx.fillStyle = '#fffdf3';
@@ -215,17 +243,16 @@ export async function drawPanelToCanvas(
   if (panel.caption) {
     ctx.fillStyle = '#111111';
     ctx.font = isRtl 
-      ? '500 21px "Rubik", "Heebo", "Varela Round", sans-serif' 
-      : '500 20px "Outfit", "Inter", sans-serif';
+      ? '500 20px "Rubik", "Heebo", "Varela Round", sans-serif' 
+      : '500 19px "Outfit", "Inter", sans-serif';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'top';
     ctx.direction = isRtl ? 'rtl' : 'ltr';
 
-    const textPaddingX = 50;
-    const availableWidth = canvas.width - (textPaddingX * 2);
-    const textYOffset = captionBoxY + 30;
-
-    wrapAndDrawText(ctx, panel.caption, canvas.width / 2, textYOffset, availableWidth, 32, isRtl);
+    const textYOffset = captionBoxY + 24;
+    captionLines.forEach((line, idx) => {
+      ctx.fillText(line, canvas.width / 2, textYOffset + idx * captionLineHeight);
+    });
   }
 
   // Draw Mood tag badge on bottom border

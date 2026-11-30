@@ -60,15 +60,67 @@ export async function saveStoryToDB(story: ComicStory): Promise<void> {
       if (!story.id) {
         story.id = 'comic_' + Date.now() + '_' + Math.random().toString(36).substring(2, 9);
       }
-      
-      const request = store.put(story);
 
-      request.onsuccess = () => {
+      // Check if existing record exists by ID so existing panel images are never wiped
+      const getReq = store.get(story.id);
+      getReq.onsuccess = () => {
+        let existing = getReq.result as ComicStory | undefined;
+        const commitSave = (rec?: ComicStory) => {
+          if (rec) {
+            // Merge panels so existing image data is never wiped by blank panel entries
+            const mergedPanels = (story.panels || []).map((panel, idx) => {
+              const existingPanel = rec.panels?.[idx];
+              if (!panel.imageUrl && existingPanel?.imageUrl) {
+                return { ...panel, imageUrl: existingPanel.imageUrl };
+              }
+              return panel;
+            });
+            story.panels = mergedPanels;
+
+            // Merge characters so avatars and reference photos are preserved
+            if (rec.characters && rec.characters.length > 0) {
+              story.characters = (story.characters || []).map((char, idx) => {
+                const existingChar = rec.characters?.find(c => c.name.toLowerCase() === char.name.toLowerCase()) || rec.characters?.[idx];
+                return {
+                  ...char,
+                  drawnPortraitUrl: char.drawnPortraitUrl || existingChar?.drawnPortraitUrl,
+                  photoUrls: (char.photoUrls && char.photoUrls.length > 0) ? char.photoUrls : (existingChar?.photoUrls || [])
+                };
+              });
+            }
+          }
+
+          store.put(story);
+        };
+
+        if (existing) {
+          commitSave(existing);
+        } else {
+          // If ID is new, check if a story with the exact same title exists to prevent duplicate overwrite loss
+          const allReq = store.getAll();
+          allReq.onsuccess = () => {
+            const allStories = (allReq.result || []) as ComicStory[];
+            const matchByTitle = allStories.find(s => s.title && s.title === story.title);
+            commitSave(matchByTitle);
+          };
+          allReq.onerror = () => commitSave(undefined);
+        }
+      };
+
+      getReq.onerror = () => {
+        store.put(story);
+      };
+
+      transaction.oncomplete = () => {
         resolve();
       };
 
-      request.onerror = () => {
-        reject(request.error);
+      transaction.onerror = () => {
+        reject(transaction.error || new Error("IndexedDB transaction error saving story"));
+      };
+
+      transaction.onabort = () => {
+        reject(transaction.error || new Error("IndexedDB transaction aborted"));
       };
     });
   } catch (e) {
@@ -77,20 +129,43 @@ export async function saveStoryToDB(story: ComicStory): Promise<void> {
   }
 }
 
-export async function deleteStoryFromDB(storyId: string): Promise<void> {
+export async function deleteStoryFromDB(storyIdOrTitle: string, titleFallback?: string): Promise<void> {
   try {
     const db = await openDB();
     return new Promise((resolve, reject) => {
       const transaction = db.transaction(STORE_NAME, 'readwrite');
       const store = transaction.objectStore(STORE_NAME);
-      const request = store.delete(storyId);
+      
+      if (storyIdOrTitle) {
+        store.delete(storyIdOrTitle);
+      }
 
-      request.onsuccess = () => {
+      // Also cursor-scan all entries to delete any matching record by id OR title
+      const cursorReq = store.openCursor();
+      cursorReq.onsuccess = (e: any) => {
+        const cursor = e.target.result;
+        if (cursor) {
+          const val = cursor.value;
+          const matchId = storyIdOrTitle && val?.id === storyIdOrTitle;
+          const matchTitle = (storyIdOrTitle && val?.title === storyIdOrTitle) || 
+                             (titleFallback && val?.title === titleFallback);
+          if (matchId || matchTitle) {
+            cursor.delete();
+          }
+          cursor.continue();
+        }
+      };
+
+      transaction.oncomplete = () => {
         resolve();
       };
 
-      request.onerror = () => {
-        reject(request.error);
+      transaction.onerror = () => {
+        reject(transaction.error || new Error("IndexedDB transaction error deleting story"));
+      };
+
+      transaction.onabort = () => {
+        reject(transaction.error || new Error("IndexedDB transaction aborted"));
       };
     });
   } catch (e) {

@@ -37,6 +37,9 @@ export const translations: Record<Language, any> = {
     cancel: "Cancel",
     cameraError: "Could not access camera",
     voiceNarrator: "Voice Narrator",
+    voiceGender: "Voice Gender",
+    genderMale: "Man",
+    genderFemale: "Woman",
     artStyle: "Pick Your Art Style",
     customCount: "Custom Panel Count",
     clickToHear: "Click to hear story",
@@ -119,6 +122,8 @@ export const translations: Record<Language, any> = {
       storyteller: "Storyteller",
       child: "Magic Child",
       grandparent: "Grandparent",
+      grandpa: "Grandpa (Old Man)",
+      grandma: "Grandma",
       hero: "Brave Hero",
       villain: "Grumpy Villain"
     }
@@ -159,6 +164,9 @@ export const translations: Record<Language, any> = {
     cancel: "ביטול",
     cameraError: "לא ניתן לגשת למצלמה",
     voiceNarrator: "מספר קולי",
+    voiceGender: "קול:",
+    genderMale: "גבר",
+    genderFemale: "אישה",
     artStyle: "בחרו סגנון אמנותי",
     customCount: "מספר פאנלים מותאם",
     clickToHear: "לחצו לשמיעת הסיפור",
@@ -241,6 +249,8 @@ export const translations: Record<Language, any> = {
       storyteller: "המספר",
       child: "ילד קסום",
       grandparent: "סבא/סבתא",
+      grandpa: "סבא (איש זקן)",
+      grandma: "סבתא",
       hero: "גיבור אמיץ",
       villain: "נבל רשע"
     }
@@ -272,6 +282,9 @@ export const translations: Record<Language, any> = {
     share: "Partager",
     newStory: "Nouvelle Histoire",
     voiceNarrator: "Narrateur Vocal",
+    voiceGender: "Genre de voix",
+    genderMale: "Homme",
+    genderFemale: "Femme",
     artStyle: "Choisissez le Style Artistique",
     customCount: "Nombre de cases personnalisé",
     clickToHear: "Cliquez pour écouter l'histoire",
@@ -354,6 +367,8 @@ export const translations: Record<Language, any> = {
       storyteller: "Le Conteur",
       child: "Enfant Magique",
       grandparent: "Grand-parent",
+      grandpa: "Grand-père (Ancien)",
+      grandma: "Grand-mère",
       hero: "Héros Brave",
       villain: "Mêchant Bougon"
     }
@@ -394,6 +409,9 @@ export const translations: Record<Language, any> = {
     cancel: "Cancelar",
     cameraError: "No se pudo acceder a la cámara",
     voiceNarrator: "Narrador de Voz",
+    voiceGender: "Género de voz",
+    genderMale: "Hombre",
+    genderFemale: "Mujer",
     artStyle: "Elige tu Estilo de Arte",
     customCount: "Número de Viñetas Personalizado",
     clickToHear: "Haz clic para escuchar la historia",
@@ -476,6 +494,8 @@ export const translations: Record<Language, any> = {
       storyteller: "Narrador de Historias",
       child: "Niño Mágico",
       grandparent: "Abuelo/a",
+      grandpa: "Abuelo (Anciano)",
+      grandma: "Abuela",
       hero: "Héroe Valiente",
       villain: "Villano Gruñón"
     }
@@ -516,6 +536,9 @@ export const translations: Record<Language, any> = {
     cancel: "Abbrechen",
     cameraError: "Kamerazugriff fehlgeschlagen",
     voiceNarrator: "Sprach-Erzähler",
+    voiceGender: "Stimmgeschlecht",
+    genderMale: "Mann",
+    genderFemale: "Frau",
     artStyle: "Wähle deinen Kunststil",
     customCount: "Eigene Panel-Anzahl",
     clickToHear: "Klicken, um Geschichte zu hören",
@@ -598,6 +621,8 @@ export const translations: Record<Language, any> = {
       storyteller: "Erzähler",
       child: "Magisches Kind",
       grandparent: "Großeltern",
+      grandpa: "Opa (Alter Mann)",
+      grandma: "Oma",
       hero: "Tapferer Held",
       villain: "Griesgrämiger Bösewicht"
     }

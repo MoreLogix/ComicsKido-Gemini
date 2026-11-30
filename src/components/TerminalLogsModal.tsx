@@ -14,7 +14,6 @@ import {
   getAutoFallbackEnabled, setAutoFallbackEnabled,
   subscribeEngineSettings
 } from '../services/gemini';
-import { FLiteTextureModelCard } from './FLiteTextureModelCard';
 
 interface TerminalLogsModalProps {
   isOpen: boolean;
@@ -47,7 +46,6 @@ export const TerminalLogsModal: React.FC<TerminalLogsModalProps> = ({
   const [pollinationsSubModel, setPollinationsSubModelState] = useState<PollinationsSubModel>(() => getActivePollinationsSubModel());
 
   const [autoFallback, setAutoFallbackState] = useState<boolean>(() => getAutoFallbackEnabled());
-  const [showFLiteTextureModal, setShowFLiteTextureModal] = useState<boolean>(false);
 
   const handleSetStoryEngine = (engine: StoryEngine) => {
     setStoryEngineState(engine);
@@ -178,37 +176,69 @@ export const TerminalLogsModal: React.FC<TerminalLogsModalProps> = ({
     return true;
   });
 
+  useEffect(() => {
+    if (!isOpen) return;
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onClose();
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [isOpen, onClose]);
+
   if (!isOpen) return null;
 
   return (
-    <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-black/70 backdrop-blur-sm animate-fade-in" dir="ltr">
-      <div className="bg-[#111827] text-gray-100 border-4 border-black w-full max-w-4xl h-[85vh] rounded-3xl shadow-[12px_12px_0px_0px_rgba(0,0,0,1)] flex flex-col overflow-hidden font-mono text-left" dir="ltr">
-        {/* Header Bar */}
-        <div className="bg-[#1F2937] px-6 py-4 border-b-2 border-black flex items-center justify-between text-left" dir="ltr">
-          <div className="flex items-center gap-3">
-            <div className="p-2 bg-accent/20 border border-accent/40 rounded-xl text-accent">
-              <Terminal size={20} />
+    <div 
+      className="fixed inset-0 z-[100] flex items-center justify-center p-2 sm:p-4 bg-black/75 backdrop-blur-sm animate-fade-in" 
+      dir="ltr"
+      onClick={onClose}
+    >
+      <div 
+        className="bg-[#111827] text-gray-100 border-4 border-black w-full max-w-4xl h-[92vh] sm:h-[85vh] rounded-2xl sm:rounded-3xl shadow-[12px_12px_0px_0px_rgba(0,0,0,1)] flex flex-col overflow-hidden font-mono text-left" 
+        dir="ltr"
+        onClick={(e) => e.stopPropagation()}
+      >
+        {/* Header Bar — Responsive for both desktop and narrow/tablet screens */}
+        <div className="bg-[#1F2937] px-3.5 sm:px-6 py-3 sm:py-4 border-b-2 border-black flex flex-col md:flex-row md:items-center justify-between gap-2.5 sm:gap-3 text-left shrink-0" dir="ltr">
+          {/* Top Line: Brand/Title & Pinned Close Button (Never pushed off screen!) */}
+          <div className="flex items-center justify-between gap-2 w-full md:w-auto min-w-0">
+            <div className="flex items-center gap-2.5 min-w-0">
+              <div className="p-1.5 sm:p-2 bg-accent/20 border border-accent/40 rounded-xl text-accent shrink-0">
+                <Terminal size={18} />
+              </div>
+              <div className="min-w-0">
+                <h3 className="font-bold text-xs sm:text-sm tracking-wide flex items-center gap-1.5 flex-wrap text-left">
+                  <span className="truncate">AI STUDIO LIVE SYSTEM TERMINAL & LOGS</span>
+                  <span className="text-[9px] bg-emerald-500/20 text-emerald-400 border border-emerald-500/30 px-1.5 py-0.5 rounded-full font-sans font-bold shrink-0">
+                    LIVE MONITORED
+                  </span>
+                </h3>
+                <p className="text-[10px] sm:text-[11px] text-gray-400 font-sans text-left truncate">
+                  Real-time API payload inspector, model requests, and error diagnostics
+                </p>
+              </div>
             </div>
-            <div>
-              <h3 className="font-bold text-sm tracking-wide flex items-center gap-2 text-left">
-                <span>AI STUDIO LIVE SYSTEM TERMINAL & LOGS</span>
-                <span className="text-[10px] bg-emerald-500/20 text-emerald-400 border border-emerald-500/30 px-2 py-0.5 rounded-full font-sans">
-                  LIVE MONITORED
-                </span>
-              </h3>
-              <p className="text-[11px] text-gray-400 font-sans text-left">
-                Real-time API payload inspector, model requests, and error diagnostics
-              </p>
-            </div>
+
+            {/* Pinned Close Button on narrow screens (< md) */}
+            <button
+              type="button"
+              onClick={onClose}
+              className="md:hidden p-1.5 bg-black/40 hover:bg-gray-800 text-gray-300 hover:text-white rounded-xl transition-all border border-gray-700 shrink-0 cursor-pointer active:scale-95 touch-manipulation"
+              title="Close modal (Esc)"
+              aria-label="Close modal"
+            >
+              <X size={18} />
+            </button>
           </div>
 
-          <div className="flex items-center gap-2">
+          {/* Right / Secondary Line: Tabs, Separate Window, and Desktop Close Button */}
+          <div className="flex items-center justify-between md:justify-end gap-1.5 sm:gap-2 w-full md:w-auto overflow-x-auto scrollbar-hide shrink-0">
             {/* Tab Navigation */}
-            <div className="flex bg-black/40 p-1 rounded-xl border border-gray-700 font-sans text-xs">
+            <div className="flex bg-black/40 p-1 rounded-xl border border-gray-700 font-sans text-xs shrink-0">
               <button
                 type="button"
                 onClick={() => setActiveTab('console')}
-                className={`px-3 py-1.5 rounded-lg font-bold transition-all ${
+                className={`px-2.5 sm:px-3 py-1 sm:py-1.5 rounded-lg font-bold transition-all text-xs cursor-pointer ${
                   activeTab === 'console'
                     ? 'bg-accent text-black shadow'
                     : 'text-gray-400 hover:text-white'
@@ -219,17 +249,18 @@ export const TerminalLogsModal: React.FC<TerminalLogsModalProps> = ({
               <button
                 type="button"
                 onClick={() => setActiveTab('troubleshooting')}
-                className={`px-3 py-1.5 rounded-lg font-bold transition-all flex items-center gap-1.5 ${
+                className={`px-2.5 sm:px-3 py-1 sm:py-1.5 rounded-lg font-bold transition-all flex items-center gap-1.5 text-xs cursor-pointer ${
                   activeTab === 'troubleshooting'
                     ? 'bg-amber-500 text-black shadow'
                     : 'text-gray-400 hover:text-white'
                 }`}
               >
-                <HelpCircle size={14} />
-                Error Diagnostics & Tickets
+                <HelpCircle size={13} />
+                <span>Diagnostics & Tickets</span>
               </button>
             </div>
 
+            {/* Separate Window Button */}
             <button
               type="button"
               onClick={() => {
@@ -239,17 +270,21 @@ export const TerminalLogsModal: React.FC<TerminalLogsModalProps> = ({
                   'width=1200,height=800,scrollbars=yes,resizable=yes'
                 );
               }}
-              className="px-3 py-1.5 bg-accent text-black font-sans text-xs font-black uppercase rounded-xl hover:bg-amber-300 transition-all flex items-center gap-1 shrink-0"
+              className="px-2.5 sm:px-3 py-1.5 bg-accent text-black font-sans text-[11px] sm:text-xs font-black uppercase rounded-xl hover:bg-amber-300 transition-all flex items-center gap-1 shrink-0 cursor-pointer active:scale-95"
               title="Open standalone logs view in a separate window/tab"
             >
               <ExternalLink size={13} />
-              <span>Separate Window ↗</span>
+              <span className="hidden sm:inline">Separate Window ↗</span>
+              <span className="sm:hidden">Popout ↗</span>
             </button>
 
+            {/* Desktop Close Button (>= md) */}
             <button
               type="button"
               onClick={onClose}
-              className="p-2 hover:bg-gray-800 text-gray-400 hover:text-white rounded-xl transition-all border border-transparent hover:border-gray-700"
+              className="hidden md:flex p-2 hover:bg-gray-800 text-gray-400 hover:text-white rounded-xl transition-all border border-transparent hover:border-gray-700 shrink-0 cursor-pointer active:scale-95"
+              title="Close modal (Esc)"
+              aria-label="Close modal"
             >
               <X size={20} />
             </button>
@@ -390,17 +425,6 @@ export const TerminalLogsModal: React.FC<TerminalLogsModalProps> = ({
                 >
                   <RotateCcw size={8} className={`shrink-0 ${autoFallback ? 'animate-spin-slow' : ''}`} />
                   <span>{autoFallback ? 'ON' : 'OFF'}</span>
-                </button>
-
-                {/* F-Lite Card Button */}
-                <button
-                  type="button"
-                  onClick={() => setShowFLiteTextureModal(true)}
-                  className="flex items-center gap-0.5 px-1.5 py-0.5 rounded-full border border-amber-500 bg-amber-400 text-black text-[8px] font-mono font-bold hover:bg-amber-300 transition-all cursor-pointer shadow-sm"
-                  title="Open F-Lite Texture Card"
-                >
-                  <Sparkles size={8} className="shrink-0 text-black" />
-                  <span>F-Lite</span>
                 </button>
               </div>
             </div>
@@ -738,11 +762,6 @@ export const TerminalLogsModal: React.FC<TerminalLogsModalProps> = ({
           </div>
         </div>
       </div>
-
-      <FLiteTextureModelCard 
-        isOpen={showFLiteTextureModal} 
-        onClose={() => setShowFLiteTextureModal(false)} 
-      />
     </div>
   );
 };

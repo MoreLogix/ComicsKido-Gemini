@@ -18,7 +18,6 @@ import {
   getAutoFallbackEnabled, setAutoFallbackEnabled,
   subscribeEngineSettings
 } from '../services/gemini';
-import { FLiteTextureModelCard } from './FLiteTextureModelCard';
 
 export const StandaloneLogConsole: React.FC = () => {
   const [clientLogs, setClientLogs] = useState<LogEntry[]>([]);
@@ -44,7 +43,6 @@ export const StandaloneLogConsole: React.FC = () => {
   const [pollinationsSubModel, setPollinationsSubModelState] = useState<PollinationsSubModel>(() => getActivePollinationsSubModel());
 
   const [autoFallback, setAutoFallbackState] = useState<boolean>(() => getAutoFallbackEnabled());
-  const [showFLiteTextureModal, setShowFLiteTextureModal] = useState<boolean>(false);
 
   const handleSetStoryEngine = (engine: StoryEngine) => {
     setStoryEngineState(engine);
@@ -423,17 +421,6 @@ export const StandaloneLogConsole: React.FC = () => {
               >
                 <RotateCcw size={9} className={`shrink-0 ${autoFallback ? 'animate-spin-slow' : ''}`} />
                 <span>Fallback: {autoFallback ? 'ON' : 'OFF'}</span>
-              </button>
-
-              {/* F-Lite Card Button */}
-              <button
-                type="button"
-                onClick={() => setShowFLiteTextureModal(true)}
-                className="flex items-center gap-1 px-2 py-0.5 rounded-full border border-amber-500 bg-amber-400 text-black text-[9px] font-mono font-bold hover:bg-amber-300 transition-all cursor-pointer shadow-sm"
-                title="Open F-Lite Texture Model Card"
-              >
-                <Sparkles size={9} className="shrink-0 text-black" />
-                <span>F-Lite</span>
               </button>
             </div>
           </div>
@@ -887,11 +874,6 @@ export const StandaloneLogConsole: React.FC = () => {
           </div>
         )}
       </div>
-
-      <FLiteTextureModelCard 
-        isOpen={showFLiteTextureModal} 
-        onClose={() => setShowFLiteTextureModal(false)} 
-      />
     </div>
   );
 };

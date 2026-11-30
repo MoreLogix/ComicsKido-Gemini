@@ -201,6 +201,15 @@ export const TEXT_AND_VISION_MODELS = {
     strengths: "Sub-second Hebrew/French/Spanish/German to English translation",
   } as ModelDefinition,
 
+  GEMINI_31_FLASH_LITE: {
+    id: "gemini-3.1-flash-lite",
+    name: "Gemini 3.1 Flash Lite",
+    provider: "Google Gemini",
+    type: "multimodal",
+    description: "Ultra-low latency Flash Lite model for rapid story decomposition.",
+    strengths: "Fastest response time and lowest token cost",
+  } as ModelDefinition,
+
   GEMINI_31_PRO: {
     id: "gemini-3.1-pro-preview",
     name: "Gemini 3.1 Pro",
@@ -212,7 +221,7 @@ export const TEXT_AND_VISION_MODELS = {
 };
 
 /**
- * Complete Catalogue of All Accessed Models in the Application
+ * Complete Catalogue of Verified Usable Models in the Application
  */
 export const ALL_ACCESSED_MODELS: ModelDefinition[] = [
   IMAGE_MODELS.GEMINI_31_FLASH_IMAGE,
@@ -221,11 +230,6 @@ export const ALL_ACCESSED_MODELS: ModelDefinition[] = [
   IMAGE_MODELS.GEMINI_31_FLASH_LITE_IMAGE,
   IMAGE_MODELS.GEMINI_25_FLASH_IMAGE,
   IMAGE_MODELS.HUGGINGFACE_FLUX_SCHNELL,
-  IMAGE_MODELS.HUGGINGFACE_FLUX_DEV,
-  IMAGE_MODELS.HUGGINGFACE_SD_35_LARGE,
-  IMAGE_MODELS.HUGGINGFACE_SD_35_TURBO,
-  IMAGE_MODELS.HUGGINGFACE_SDXL_LIGHTNING,
-  IMAGE_MODELS.HUGGINGFACE_SDXL_BASE,
   IMAGE_MODELS.POLLINATIONS_FLUX,
   IMAGE_MODELS.POLLINATIONS_SANA,
   IMAGE_MODELS.POLLINATIONS_TURBO,
@@ -233,6 +237,7 @@ export const ALL_ACCESSED_MODELS: ModelDefinition[] = [
   TEXT_AND_VISION_MODELS.GEMINI_37_FLASH,
   TEXT_AND_VISION_MODELS.GEMINI_36_FLASH,
   TEXT_AND_VISION_MODELS.GEMINI_35_FLASH,
+  TEXT_AND_VISION_MODELS.GEMINI_31_FLASH_LITE,
   TEXT_AND_VISION_MODELS.GEMINI_31_PRO,
 ];
 
@@ -260,11 +265,6 @@ export const IMAGE_ENGINES_CONFIG: ModelEngineConfig[] = [
     provider: "Hugging Face",
     models: [
       IMAGE_MODELS.HUGGINGFACE_FLUX_SCHNELL,
-      IMAGE_MODELS.HUGGINGFACE_FLUX_DEV,
-      IMAGE_MODELS.HUGGINGFACE_SD_35_LARGE,
-      IMAGE_MODELS.HUGGINGFACE_SD_35_TURBO,
-      IMAGE_MODELS.HUGGINGFACE_SDXL_LIGHTNING,
-      IMAGE_MODELS.HUGGINGFACE_SDXL_BASE,
     ],
   },
   {

@@ -57,7 +57,17 @@ Canonical product and engineering rules. Agents should also follow `AGENTS.md`.
 - Never commit real API keys. `.env.example` uses placeholders only.
 - Do not expose `GEMINI_API_KEY` / HF tokens to the browser bundle.
 
-## 8. Tickets & scope
+## 8. Tickets, issues & complaint tracking
 
-- Items in `ticket.md` are unscheduled unless assigned.
-- Prefer small, focused changes matching existing style over large unsolicited refactors.
+- **Mandatory complaint & issue recording:** Every complaint, bug, defect, or issue opened by the user must be recorded in `ticket.md` with full metadata:
+  - Ticket / Issue ID (e.g. `TICKET-104`)
+  - Status (`Open`, `In Progress`, `Fixed`)
+  - Opened At: Date & Time (ISO and local format)
+  - Opened At Version & Build: (e.g. `v1.3.0` / Build `2026.10.22.03`)
+  - Reported complaint / issue description
+  - When Fixed: Reported as fixed with Fixed At Date & Time, Fixed At Version & Build, and resolution summary.
+- **Build number advancement:** When fulfilling any batch or number of requests or fixes together, always advance `BUILD_NUMBER` in `src/App.tsx` (format `YYYY.MM.DD.NN`) so the active build number visibly updates on the app screen.
+
+## 9. Build number advancement
+
+- **Mandatory on every code change and every `npm run dev` restart:** Always increment `BUILD_NUMBER` in `src/App.tsx` (`YYYY.MM.DD.NN`, e.g. `2026.10.22.01` → `2026.10.22.02`) whenever modifying code or restarting the dev server so the footer always reflects the exact active build.

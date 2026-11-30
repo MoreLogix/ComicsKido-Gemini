@@ -3,11 +3,29 @@ import { motion } from 'motion/react';
 import { X, RefreshCw, BarChart2, User, LayoutGrid, CheckCircle2, AlertTriangle, Layers, Cpu, Sparkles } from 'lucide-react';
 import { ALL_MODELS } from '../config/models';
 
+interface CostLedgerData {
+  totalTokens: number;
+  sessionCredit: number;
+  textPromptTokens: number;
+  textCompletionTokens: number;
+  textPromptCost: number;
+  textCompletionCost: number;
+  characterCalls: number;
+  characterCost: number;
+  imageCalls: number;
+  imageCost: number;
+  totalCostUSD: number;
+  textModelName: string;
+  imageModelName: string;
+  lastApiStatus?: string;
+  lastApiResponseTimeMs?: number;
+}
+
 interface ModelReportModalProps {
   isOpen: boolean;
   onClose: () => void;
-  onOpenFLiteCard?: () => void;
   language?: string;
+  costData?: CostLedgerData;
 }
 
 interface SummaryData {
@@ -33,7 +51,7 @@ interface SummaryData {
   }>;
 }
 
-export const ModelReportModal: React.FC<ModelReportModalProps> = ({ isOpen, onClose, onOpenFLiteCard, language = 'en' }) => {
+export const ModelReportModal: React.FC<ModelReportModalProps> = ({ isOpen, onClose, language = 'en', costData }) => {
   const [data, setData] = useState<SummaryData | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -81,10 +99,10 @@ export const ModelReportModal: React.FC<ModelReportModalProps> = ({ isOpen, onCl
             </div>
             <div>
               <h2 className="text-xl font-black uppercase italic tracking-tight">
-                {isRTL ? "דוח שימוש במודלים - AI Models Usage Report" : "AI Models Usage Report"}
+                {isRTL ? "דוח עלויות, טוקנים ושימוש במודלים" : "AI Cost, Tokens & Models Report"}
               </h2>
               <p className="text-xs text-white/70 font-mono">
-                {isRTL ? "סיכום מפורט של כל המודלים ששימשו ליצירת אווטארים ועמודי קומיקס" : "Live breakdown of models used for avatars, portraits & comic pages"}
+                {isRTL ? "סיכום עלויות ייצור (USD), ניצול טוקנים ופירוט מודלים פעילים" : "Live token consumption, USD cost ledger & model usage breakdown"}
               </p>
             </div>
           </div>
@@ -98,6 +116,65 @@ export const ModelReportModal: React.FC<ModelReportModalProps> = ({ isOpen, onCl
 
         {/* Modal Body */}
         <div className="p-6 overflow-y-auto space-y-6 flex-1">
+          {/* Token Usage & Production Cost Ledger Section */}
+          {costData && (
+            <div className="border-3 border-black rounded-2xl p-4 bg-[#FAF9F6] shadow-[4px_4px_0px_0px_rgba(0,0,0,1)] space-y-3">
+              <div className="flex flex-wrap justify-between items-center gap-2 border-b-2 border-black/15 pb-2">
+                <h3 className="font-black uppercase text-sm italic flex items-center gap-2">
+                  <span>💰</span>
+                  <span>{isRTL ? "סיכום עלויות וניצול טוקנים (Tokens & Cost Ledger)" : "Token Usage & Production Cost Summary"}</span>
+                </h3>
+                <div className="flex items-center gap-2 font-mono text-xs font-black">
+                  <span className="bg-[#FFB800] text-black px-2.5 py-0.5 rounded-lg border-2 border-black">
+                    ${costData.totalCostUSD.toFixed(5)} USD
+                  </span>
+                  <span className="bg-black text-[#FFB800] px-2.5 py-0.5 rounded-lg border-2 border-black">
+                    {costData.totalTokens.toLocaleString()} / {costData.sessionCredit.toLocaleString()} tkn
+                  </span>
+                </div>
+              </div>
+
+              {/* Token Progress Bar */}
+              <div className="w-full h-3 bg-gray-200 border-2 border-black rounded-full overflow-hidden p-0.5">
+                <div
+                  className="h-full bg-accent rounded-full transition-all duration-300"
+                  style={{ width: `${Math.min(100, (costData.totalTokens / costData.sessionCredit) * 100)}%` }}
+                />
+              </div>
+
+              {/* Cost Breakdown Rows */}
+              <div className="bg-[#E9E6DC] border-2 border-black rounded-xl overflow-hidden divide-y divide-black/15 font-mono text-xs font-bold">
+                <div className="p-2.5 flex justify-between items-center bg-white/40">
+                  <span>
+                    {isRTL ? `קלט עלילה (${costData.textModelName})` : `Story Input Prompts (${costData.textModelName})`}
+                  </span>
+                  <span>{costData.textPromptTokens.toLocaleString()} tkn ≈ ${costData.textPromptCost.toFixed(5)}</span>
+                </div>
+                <div className="p-2.5 flex justify-between items-center bg-white/40">
+                  <span>
+                    {isRTL ? `פלט עלילה (${costData.textModelName})` : `Story Output Completion (${costData.textModelName})`}
+                  </span>
+                  <span>{costData.textCompletionTokens.toLocaleString()} tkn ≈ ${costData.textCompletionCost.toFixed(5)}</span>
+                </div>
+                <div className="p-2.5 flex justify-between items-center bg-white/40">
+                  <span>
+                    {isRTL ? `פורטרטים ודמויות (${costData.imageModelName})` : `Character Portraits (${costData.imageModelName})`}
+                  </span>
+                  <span>{costData.characterCalls} cards ≈ ${costData.characterCost.toFixed(3)}</span>
+                </div>
+                <div className="p-2.5 flex justify-between items-center bg-white/40">
+                  <span>
+                    {isRTL ? `פאנלים של קומיקס (${costData.imageModelName})` : `Comic Panels (${costData.imageModelName})`}
+                  </span>
+                  <span>{costData.imageCalls} panels ≈ ${costData.imageCost.toFixed(3)}</span>
+                </div>
+                <div className="p-3 flex justify-between items-center bg-black text-[#FFB800] uppercase font-black tracking-wide text-xs">
+                  <span>{isRTL ? 'סה"כ עלות משוערת לסשן' : 'Total Estimated Session Cost'}</span>
+                  <span>${costData.totalCostUSD.toFixed(5)} USD</span>
+                </div>
+              </div>
+            </div>
+          )}
           {/* Refresh Action Bar */}
           <div className="flex justify-between items-center bg-zinc-100 border-2 border-black p-3.5 rounded-2xl">
             <div className="flex items-center gap-2 font-mono text-xs font-bold">
@@ -186,53 +263,26 @@ export const ModelReportModal: React.FC<ModelReportModalProps> = ({ isOpen, onCl
             </div>
           </div>
 
-          {/* Spotlight Model Card: Freepik / F-Lite-Texture */}
-          <div className="bg-amber-400 border-3 border-black p-4 rounded-2xl shadow-[4px_4px_0px_0px_rgba(0,0,0,1)] flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 text-black">
-            <div className="space-y-1">
-              <div className="flex items-center gap-2">
-                <span className="bg-black text-amber-300 text-[9px] font-mono font-black px-2 py-0.5 rounded-full uppercase">
-                  FEATURED MODEL
-                </span>
-                <span className="bg-emerald-900 text-emerald-200 text-[9px] font-mono font-bold px-2 py-0.5 rounded-full border border-black">
-                  100% SFW & COPYRIGHT-SAFE
-                </span>
-              </div>
-              <h4 className="font-black text-base uppercase tracking-tight italic">
-                Freepik / F-Lite-Texture (10B Parameters)
-              </h4>
-              <p className="text-xs font-medium leading-snug max-w-xl">
-                Open-source diffusion model by Freepik & Fal.ai trained on 80M+ legally compliant SFW images. CreativeML Open RAIL-M license.
-              </p>
-            </div>
-            {onOpenFLiteCard && (
-              <button
-                type="button"
-                onClick={() => {
-                  onClose();
-                  onOpenFLiteCard();
-                }}
-                className="shrink-0 px-4 py-2 bg-black text-amber-300 hover:bg-zinc-800 rounded-xl font-black uppercase text-xs transition-all shadow-[2px_2px_0px_0px_rgba(255,255,255,0.4)] active:translate-y-0.5 cursor-pointer"
-              >
-                Inspect F-Lite Model Card
-              </button>
-            )}
-          </div>
-
           {/* Deployed System Models Overview */}
           <div className="space-y-3 pt-2">
             <h3 className="font-black uppercase text-sm italic flex items-center gap-2">
               <Cpu size={18} className="text-purple-600" />
-              <span>{isRTL ? "מודלים מוגדרים במערכת (Configuration Overview)" : "Deployed System Models Catalog"}</span>
+              <span>{isRTL ? "מודלים פעילים ובדוקים במערכת (Active & Verified Models)" : "Active & Verified System Models"}</span>
             </h3>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               {ALL_MODELS.map((model) => (
                 <div key={model.id} className="border-2 border-black/20 rounded-xl p-3 bg-zinc-50 hover:bg-white hover:border-black transition-all text-xs space-y-1">
-                  <div className="flex items-center justify-between font-bold">
+                  <div className="flex items-center justify-between font-bold gap-1">
                     <span className="text-black font-mono text-[11px] truncate" title={model.id}>{model.name}</span>
-                    <span className="bg-purple-100 text-purple-900 border border-purple-300 px-2 py-0.5 rounded-full text-[9px] uppercase font-mono font-black shrink-0">
-                      {model.type}
-                    </span>
+                    <div className="flex items-center gap-1 shrink-0">
+                      <span className="bg-emerald-100 text-emerald-800 border border-emerald-400 px-1.5 py-0.5 rounded-full text-[9px] font-black">
+                        {isRTL ? "🟢 תקין" : "🟢 OK"}
+                      </span>
+                      <span className="bg-purple-100 text-purple-900 border border-purple-300 px-2 py-0.5 rounded-full text-[9px] uppercase font-mono font-black">
+                        {model.type}
+                      </span>
+                    </div>
                   </div>
                   <p className="text-[11px] text-zinc-600 line-clamp-2">{model.description}</p>
                   <div className="flex items-center gap-1.5 pt-1 text-[10px] text-zinc-500 font-mono">

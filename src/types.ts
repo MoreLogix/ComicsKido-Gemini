@@ -4,7 +4,9 @@ export type PanelLayout = number;
 
 export type ArtStyle = 'vibrant' | 'colorful' | 'sketched' | 'watercolor' | 'noir' | 'classic-golden-age' | 'manga' | 'tintin' | 'asterix' | 'marvel' | 'dc';
 
-export type VoicePersona = 'storyteller' | 'child' | 'grandparent' | 'hero' | 'villain';
+export type VoicePersona = 'storyteller' | 'child' | 'grandparent' | 'grandpa' | 'grandma' | 'hero' | 'villain';
+
+export type VoiceGender = 'male' | 'female';
 
 export interface Panel {
   id: string;
@@ -29,6 +31,7 @@ export interface ComicStory {
   layout: PanelLayout;
   artStyle: ArtStyle;
   voicePersona: VoicePersona;
+  voiceGender?: VoiceGender;
   usage?: TokenUsage;
   characterVisuals?: { name: string; visualPrompt: string }[];
   characters?: CharacterCasting[];

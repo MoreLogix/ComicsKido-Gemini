@@ -60,8 +60,8 @@ import {
 
 type Step = 'landing' | 'story' | 'casting' | 'layout' | 'generating' | 'reader';
 
-const VERSION_NUMBER = 'v1.0101';
-const BUILD_NUMBER = '1.0101';
+const VERSION_NUMBER = 'v1.0106';
+const BUILD_NUMBER = '1.0106';
 const SESSION_STORAGE_KEY = 'comicskido_last_story';
 
 type SavedSession = {
@@ -3742,6 +3742,23 @@ export default function App() {
           <span>Comicskido &copy; 2026</span>
           <span>•</span>
           <span>Personalized Story Book Studio</span>
+        </div>
+        <div className="mt-1 text-[10px] font-black uppercase flex items-center justify-center gap-x-2 gap-y-1 flex-wrap text-black/70">
+          <a href="/legal/legal.html" target="_blank" rel="noopener noreferrer" className="text-blue-800 underline hover:text-blue-950">
+            {language === 'he' ? 'מרכז משפטי' : language === 'fr' ? 'Hub juridique' : language === 'es' ? 'Centro legal' : language === 'de' ? 'Rechtliches' : 'Legal Hub'}
+          </a>
+          <span aria-hidden="true">•</span>
+          <a href="/legal/terms.html" target="_blank" rel="noopener noreferrer" className="text-blue-800 underline hover:text-blue-950">
+            {language === 'he' ? 'תנאי שימוש' : language === 'fr' ? "Conditions d'utilisation" : language === 'es' ? 'Términos de uso' : language === 'de' ? 'Nutzungsbedingungen' : 'Terms of Use'}
+          </a>
+          <span aria-hidden="true">•</span>
+          <a href="/legal/privacy.html" target="_blank" rel="noopener noreferrer" className="text-blue-800 underline hover:text-blue-950">
+            {language === 'he' ? 'פרטיות ונתונים' : language === 'fr' ? 'Confidentialité & données' : language === 'es' ? 'Privacidad y datos' : language === 'de' ? 'Datenschutz' : 'Privacy & Data'}
+          </a>
+          <span aria-hidden="true">•</span>
+          <a href="/legal/licenses.html" target="_blank" rel="noopener noreferrer" className="text-blue-800 underline hover:text-blue-950">
+            {language === 'he' ? 'רישיונות' : language === 'fr' ? 'Licences' : language === 'es' ? 'Licencias' : language === 'de' ? 'Lizenzen' : 'Licenses'}
+          </a>
         </div>
       </footer>
 

@@ -54,8 +54,8 @@ export async function exportToPdf(
         const maxWidth = pageWidth - (margin * 2);
         const maxHeight = pageHeight - (margin * 2);
 
-        // Aspect ratio of our comic page canvas is 800 (w) / 1050 (h)
-        const canvasRatio = 800 / 1050;
+        // Aspect ratio of our comic page canvas is dynamic based on caption length
+        const canvasRatio = canvas.width / canvas.height;
 
         let destWidth = maxWidth;
         let destHeight = maxWidth / canvasRatio;
