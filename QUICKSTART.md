@@ -16,9 +16,17 @@ Always start with `npm run dev` (or `start-dev.bat` on Windows), then use **http
 
 ## Prerequisites
 
-- [Node.js](https://nodejs.org/) **18+** (LTS recommended)
-- A [Google Gemini API key](https://aistudio.google.com/apikey) (required for story + Gemini images)
-- Optional: a [Hugging Face token](https://huggingface.co/settings/tokens) if you use the HF image engine
+ComicsKido is an **AI comic studio**. Generation calls Google Gemini (and optionally Hugging Face or Pollinations) through the Express server. You need:
+
+| Requirement | Details |
+| --- | --- |
+| **OS** | Windows, macOS, or Linux |
+| **Node.js** | [18+](https://nodejs.org/) (LTS recommended) |
+| **`GEMINI_API_KEY`** | **Required** — [get a key](https://aistudio.google.com/apikey). Powers story decomposition, photo likeness, translation, and Gemini images |
+| **`HUGGING_FACE_TOKEN`** | Optional — only if you select the Hugging Face engine in the UI ([token settings](https://huggingface.co/settings/tokens)) |
+| **Pollinations** | Optional — no key; only used when you explicitly select that engine |
+
+Without at least a valid Gemini key, comics will not generate. See [README — AI requirements](README.md#ai-requirements-read-this-first) and [MODELS.md](MODELS.md).
 
 ---
 
@@ -28,7 +36,7 @@ Always start with `npm run dev` (or `start-dev.bat` on Windows), then use **http
 npm install
 ```
 
-## 2. Configure secrets
+## 2. Configure AI secrets
 
 Copy `.env.example` to `.env` and fill in your keys:
 
@@ -38,7 +46,13 @@ HUGGING_FACE_TOKEN=your_huggingface_token
 APP_URL=http://localhost:3000
 ```
 
-Never commit real API keys.
+| Variable | Required? |
+| --- | --- |
+| `GEMINI_API_KEY` | **Yes** for the default Gemini path |
+| `HUGGING_FACE_TOKEN` | Only for Hugging Face image/story engines |
+| `APP_URL` | Optional |
+
+Never commit real API keys. Keys stay server-side only.
 
 ## 3. Run
 
@@ -49,7 +63,7 @@ Double-click **`start-dev.bat`** in the project folder.
 It will:
 
 1. Start the Express + Vite server (`npm run dev`)
-2. Open **http://localhost:3000** in your browser after a few seconds
+2. Open **http://localhost:3000** in the browser after a few seconds
 
 Leave the terminal window open while you use the app. Close it to stop the server.
 
@@ -69,6 +83,7 @@ Then open: **http://localhost:3000**
 | --- | --- |
 | `npm install` finished without errors | |
 | `.env` exists with a real `GEMINI_API_KEY` | |
+| HF token added if you plan to use Hugging Face | |
 | Browser shows ComicsKido at http://localhost:3000 (not a blank page) | |
 | You did **not** open `index.html` from File Explorer | |
 
@@ -81,7 +96,7 @@ npm run build
 NODE_ENV=production npm start
 ```
 
-See [DEPLOYMENT.md](DEPLOYMENT.md) for cloud hosting.
+See [DEPLOYMENT.md](DEPLOYMENT.md) for cloud hosting (you still need the same AI env vars on the host).
 
 ---
 
@@ -89,7 +104,8 @@ See [DEPLOYMENT.md](DEPLOYMENT.md) for cloud hosting.
 
 | Doc | When |
 | --- | --- |
-| [README.md](README.md) | Product overview + full run instructions |
+| [README.md](README.md) | Product overview + **AI requirements** + full run instructions |
+| [MODELS.md](MODELS.md) | Engines, model IDs, and what each one does |
 | [DEPLOYMENT.md](DEPLOYMENT.md) | Production / cloud deploy |
 | [CONTRIBUTING.md](CONTRIBUTING.md) | Changing the codebase |
 | [AGENTS.md](AGENTS.md) / [RULES.md](RULES.md) | Architecture & image-engine policy |

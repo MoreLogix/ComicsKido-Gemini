@@ -60,8 +60,8 @@ import {
 
 type Step = 'landing' | 'story' | 'casting' | 'layout' | 'generating' | 'reader';
 
-const VERSION_NUMBER = 'v1.0106';
-const BUILD_NUMBER = '1.0106';
+const VERSION_NUMBER = 'v1.0107';
+const BUILD_NUMBER = '1.0107';
 const SESSION_STORAGE_KEY = 'comicskido_last_story';
 
 type SavedSession = {

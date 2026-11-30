@@ -1520,19 +1520,26 @@ Attaching screenshot `media_1792849862235_0db39b1a.png` showing the Voice Narrat
    - Reader read-aloud buttons and autoplay feed `comic.voiceGender || voiceGender` to `speak()`.
 6. **Build Advancement**: Advanced `BUILD_NUMBER` to `2026.10.24.02`. Verified clean build (`npm run build`).
 
+---
 
+## TICKET-156: README — AI engines, API keys & multi-provider requirements barely visible
 
+* **Type:** Documentation  
+* **Priority:** High  
+* **Status:** Fixed  
+* **Opened At:** 2026-11-30 17:33 (ISO: 2026-11-30T15:33:00Z)  
+* **Opened At Version & Build:** v1.0106 / Build `1.0106`  
+* **Fixed At:** 2026-11-30 17:35 (ISO: 2026-11-30T15:35:00Z)  
+* **Fixed At Version & Build:** v1.0107 / Build `1.0107`  
 
+### Description
 
+User reported: README barely indicates that ComicsKido depends on AI, requires API keys, and supports multiple AI engines/modes (Gemini, Hugging Face, Pollinations, etc.). Prerequisites for keys and OS/setup were easy to miss.
 
+### Resolution
 
-
-
-
-
-
-
-
-
-
+1. Added a prominent **AI requirements** callout near the top of `README.md` covering required vs optional keys, what each engine does, and where to get keys.
+2. Expanded the Run locally / secrets section with a clear key→capability table.
+3. Aligned `QUICKSTART.md` prerequisites and checklist with the same multi-engine / API-key messaging.
+4. Advanced version/build to `v1.0107` / `1.0107`.
 

@@ -2,11 +2,50 @@
 
 AI-powered personalized comic studio for children. Turn a story idea into a multi-panel comic where your child can star as the hero — then read it aloud, save it to a local bookshelf, and export as PDF or images.
 
-> **New here?** Start with **[QUICKSTART.md](QUICKSTART.md)** — install, `.env`, and run in a few minutes.
+[![version](https://img.shields.io/badge/version-1.0107-brightgreen)](https://github.com/JD007Y/ComicsKido-AIStudio)
+[![React](https://img.shields.io/badge/React-19-61DAFB?logo=react&logoColor=white)](https://react.dev)
+[![TypeScript](https://img.shields.io/badge/TypeScript-5.8-3178C6?logo=typescript&logoColor=white)](https://www.typescriptlang.org)
+[![Vite](https://img.shields.io/badge/Vite-6-646CFF?logo=vite&logoColor=white)](https://vitejs.dev)
+[![Tailwind](https://img.shields.io/badge/Tailwind-4-38BDF8?logo=tailwindcss&logoColor=white)](https://tailwindcss.com)
+[![i18n](https://img.shields.io/badge/i18n-EN%20%7C%20HE%20%7C%20FR%20%7C%20ES%20%7C%20DE-0D9488)](src/translations.ts)
 
-- **GitHub:** https://github.com/JD007Y/ComicsKido-AIStudio
+> **New here?** Start with **[QUICKSTART.md](QUICKSTART.md)** — install, AI API keys, `.env`, and run in a few minutes.
+
+- **GitHub / Repository:** https://github.com/JD007Y/ComicsKido-AIStudio
 - **AI Studio:** https://ai.studio/apps/d0070a9c-2dae-4c46-977a-251f7e492fb6
 - **Quick start:** [QUICKSTART.md](QUICKSTART.md)
+- **Models & engines:** [MODELS.md](MODELS.md)
+
+---
+
+## AI requirements (read this first)
+
+ComicsKido **does not work without AI**. Story writing, photo likeness, translation, character portraits, and comic panels all call cloud AI through the local Express server (`server.ts`). There is **no offline / client-only** generation path.
+
+You need **API keys** (and optionally more than one provider) before the app can create comics.
+
+| Need | Env variable | Required? | Get a key |
+| --- | --- | --- | --- |
+| Story decomposition, photo vision, translation, Gemini images | `GEMINI_API_KEY` | **Yes** (default path) | [Google AI Studio](https://aistudio.google.com/apikey) |
+| Hugging Face image / story models | `HUGGING_FACE_TOKEN` | Only if you select HF in the UI | [Hugging Face tokens](https://huggingface.co/settings/tokens) |
+| Pollinations images | *(none)* | Only if you select Pollinations in the UI | No key; rate-limited public API |
+| App base URL | `APP_URL` | Optional | e.g. `http://localhost:3000` |
+
+### Multiple AI modes (engines)
+
+Switch engines in the **header**. ComicsKido supports several providers — each needs the right setup:
+
+| Mode | What it powers | Credential |
+| --- | --- | --- |
+| **Google Gemini / Imagen** (default) | Storyboard text, likeness from photos, translation, panel & portrait images | `GEMINI_API_KEY` |
+| **Hugging Face** | FLUX, SDXL, and other image models; optional HF story LLMs | `HUGGING_FACE_TOKEN` |
+| **Pollinations** | Image generation only when you **explicitly** pick it | No API key |
+
+Keys stay **server-side only** in `.env` (never in the Vite client). Copy `.env.example` → `.env` and replace placeholders. Never commit real keys.
+
+Full model list and roles: **[MODELS.md](MODELS.md)**.
+
+---
 
 ## What it does
 
@@ -46,7 +85,11 @@ Comics are stored on-device in IndexedDB (with migration from older localStorage
 
 ## Run locally
 
-**Prerequisites:** Node.js 18+
+**Prerequisites**
+
+- **OS:** Windows, macOS, or Linux
+- **Runtime:** [Node.js](https://nodejs.org/) **18+** (LTS recommended)
+- **AI keys:** at least `GEMINI_API_KEY` (see [AI requirements](#ai-requirements-read-this-first) above)
 
 > **Do not open `index.html` directly** (double-click / File Explorer). The page will be blank. ComicsKido is a Vite + React app and must be started with the Node server, then opened at **http://localhost:3000**.
 
@@ -58,7 +101,7 @@ Short path: see **[QUICKSTART.md](QUICKSTART.md)**.
 npm install
 ```
 
-2. Create a `.env` file in the project root (you can copy `.env.example` and replace placeholders):
+2. Create a `.env` file in the project root (copy `.env.example` and replace placeholders):
 
 ```env
 GEMINI_API_KEY=your_gemini_api_key
@@ -66,9 +109,13 @@ HUGGING_FACE_TOKEN=your_huggingface_token
 APP_URL=http://localhost:3000
 ```
 
-- `GEMINI_API_KEY` — required for story decomposition, photo likeness, translation, and Gemini image generation.
-- `HUGGING_FACE_TOKEN` — required only if you use the Hugging Face image engine.
-- `APP_URL` — optional local/base URL for the app.
+| Variable | When you need it |
+| --- | --- |
+| `GEMINI_API_KEY` | **Required** for story decomposition, photo likeness, translation, and Gemini image generation |
+| `HUGGING_FACE_TOKEN` | Required **only** if you use the Hugging Face image (or HF story) engine |
+| `APP_URL` | Optional local/base URL for the app |
+
+Without a valid `GEMINI_API_KEY`, generation will fail with a clear API error — the app will not invent images offline.
 
 Never commit real API keys. Keep secrets in `.env` / `.env.local` (gitignored).
 
@@ -98,7 +145,8 @@ npm run lint    # Typecheck (tsc --noEmit)
 
 ```
 ├── start-dev.bat          # Windows: npm run dev + open browser
-├── server.ts              # Express API + AI routes
+├── server.ts              # Express API + AI routes (holds keys)
+├── .env.example           # API key placeholders — copy to .env
 ├── index.html             # Vite entry (do not open directly)
 ├── src/
 │   ├── App.tsx            # Main UI and generation wizard
@@ -108,8 +156,8 @@ npm run lint    # Typecheck (tsc --noEmit)
 │   ├── services/          # Client API wrappers (Gemini, logging, Perchance)
 │   ├── translations.ts    # EN / HE / FR / ES / DE strings
 │   └── types.ts           # Shared TypeScript types
-├── QUICKSTART.md          # Fast local setup
-├── MODELS.md              # Deployed models reference
+├── QUICKSTART.md          # Fast local setup + AI keys
+├── MODELS.md              # Deployed models & engines reference
 ├── AGENTS.md              # Agent operating rules
 ├── RULES.md               # Architecture & product policy
 ├── SAVED_STORY_SPEC.md    # Comic persistence schema
@@ -123,11 +171,11 @@ npm run lint    # Typecheck (tsc --noEmit)
 
 | File | Purpose |
 | --- | --- |
-| [QUICKSTART.md](QUICKSTART.md) | Fast local setup (`npm install` → `.env` → run) |
-| [README.md](README.md) | Product overview + run instructions |
+| [QUICKSTART.md](QUICKSTART.md) | Fast local setup (`npm install` → AI keys / `.env` → run) |
+| [README.md](README.md) | Product overview + AI requirements + run instructions |
+| [MODELS.md](MODELS.md) | Engines, model IDs, and roles |
 | [AGENTS.md](AGENTS.md) | Instructions for AI agents / contributors |
 | [RULES.md](RULES.md) | Architecture & image-engine policy |
-| [MODELS.md](MODELS.md) | Engines and model IDs |
 | [SAVED_STORY_SPEC.md](SAVED_STORY_SPEC.md) | IndexedDB / draft schema |
 | [DEPLOYMENT.md](DEPLOYMENT.md) | Production build & cloud deployment guide |
 | [CONTRIBUTING.md](CONTRIBUTING.md) | Setup, PR, and change guidelines |
